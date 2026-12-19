@@ -52,6 +52,12 @@ if [ -d "$here/plugin" ] && [ -f "$here/plugin/plugin.yaml" ]; then
   mkdir -p "$hermes_home/plugins/community-build"
   cp "$here/plugin/plugin.yaml" "$hermes_home/plugins/community-build/plugin.yaml"
   cp "$here/plugin/__init__.py" "$hermes_home/plugins/community-build/__init__.py"
+  if [ -d "$here/plugin/dashboard" ]; then
+    mkdir -p "$hermes_home/plugins/community-build/dashboard/dist"
+    cp "$here/plugin/dashboard/manifest.json" "$hermes_home/plugins/community-build/dashboard/manifest.json"
+    cp "$here/plugin/dashboard/plugin_api.py" "$hermes_home/plugins/community-build/dashboard/plugin_api.py"
+    cp "$here/plugin/dashboard/dist/index.js" "$hermes_home/plugins/community-build/dashboard/dist/index.js"
+  fi
 fi
 
 "$bin_dir/community-build" --version
