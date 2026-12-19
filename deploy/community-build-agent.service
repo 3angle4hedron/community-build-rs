@@ -8,6 +8,8 @@ After=network-online.target
 Type=oneshot
 ExecStart=%h/.local/bin/community-build agent --apply
 Environment="PATH=%h/.local/bin:%h/.cargo/bin:/usr/local/bin:/usr/bin:/bin"
+Environment="COMMUNITY_BUILD_REPOS=Hermes-cli-rs/community-build-rs,Hermes-cli-rs/errfix-rs,Hermes-cli-rs/Hermes-Agent-Rs,Hermes-cli-rs/hermes-stack,Hermes-cli-rs/hermes-powerkit,Hermes-cli-rs/hermes-tui-rs,Hermes-cli-rs/agent-cli-rs,Hermes-cli-rs/audit-agent-rs,Hermes-cli-rs/artbridge-rs,Hermes-cli-rs/bot-avatars-rs,Hermes-cli-rs/config-ref-rs,Hermes-cli-rs/free-council-rs,Hermes-cli-rs/host-exec-rs,Hermes-cli-rs/imgrid-rs,Hermes-cli-rs/license-guard-rs,Hermes-cli-rs/littlebit-hermes-rs,Hermes-cli-rs/lobby-hub-rs,Hermes-cli-rs/lobby-multiplayer-rs,Hermes-cli-rs/platform-dev-rs,Hermes-cli-rs/powerkit-android,Hermes-cli-rs/researcher-loop-rs,Hermes-cli-rs/token-spend-rs,Hermes-cli-rs/hermes-agent,Hermes-cli-rs/Hermes-cli-rs"
+# Budgets (defaults shown): COMMUNITY_BUILD_MAX_ISSUES=5 per pass, COMMUNITY_BUILD_MAX_ATTEMPTS=3 per issue
 # Kill switch: touch %h/.local/share/community-build/KILL
 # or uncomment: Environment=COMMUNITY_BUILD_KILL=1
 TimeoutStartSec=3600

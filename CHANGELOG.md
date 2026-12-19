@@ -1,34 +1,24 @@
-# Changelog
+# community-build-rs v0.2.0
 
-## v0.1.2 — 2026-12-19
+- Retry caps + per-pass budget; failures comment on the issue and label `needs-human` when out
+  of retries or CI is red.
+- `hermes` delegation fallback (`hermes -z`, default profile) when the master brain returns
+  note-only plans.
+- Timer service covers the public Hermes-cli-rs repo list.
+- End-to-end mock-diff test: apply → branch → tests → PR body → merge → release.
 
-### Changed
+# community-build-rs v0.1.0
 
-- Community fix #3: Add loop_banner helper to src/lib.rs
+Community release loop: issues and build requests -> master brain plan -> branch -> gates -> PR ->
+next-version release.
 
-
-## v0.1.1 — 2026-12-19
-
-### Changed
-
-- Community fix #1: docs: add autonomous agent loop smoke note
-
-
-## 0.1.0
-
-- `community-build scan [--repo OWNER/NAME]… [--local-only] [--json]`: open GitHub issues +
-  open local errfix reports into one signal list, saved to `~/.local/share/community-build/signals.json`.
-- `community-build plan --repo R --from-issues 12,34 [--local] [--note TEXT] [--json]`: sends the
-  selected signals to the master brain (`http://127.0.0.1:8642/v1`, model `hermes-agent`) and
-  validates the returned JSON plan (branch prefix, repo-relative paths, size limit, version bump).
-- `community-build build --plan ID [--workdir DIR] [--apply] [--dry-run] [--no-pr] [--json]`:
-  branch, write, `cargo fmt` / `clippy -D warnings` / `test` / `doc`, commit, push, `gh pr create`.
-  Dry-run by default; a failing gate stops before commit/push and exits 2.
-- `community-build release --repo R [--bump patch|minor|major] [--apply] [--json]`: version bump in
-  `Cargo.toml`, CHANGELOG section, `chore(release): vX.Y.Z`, push, annotated tag, push tag.
-- `community-build status [--json]`: state, saved plans, last actions.
-- Minimal loopback HTTP client for the master brain (stdlib TCP, no TLS); chunked and
-  content-length bodies; JSON extracted from fenced or wrapped replies.
-- OG Hermes plugin `community-build`: slash `/community`, CLI `hermes community`.
-- Skill `engineering/community-build`.
-- Tests: 15 unit + 5 integration against a mock master-brain HTTP server.
+- `scan` open GitHub issues and local errfix reports into one signal list.
+- `plan` asks the master brain (default Hermes profile API, model `hermes-agent`) for a validated
+  JSON plan: branch, changes with full content, version bump, tests, risk.
+- `build` applies a plan on a branch, runs fmt/clippy/test/doc, commits, pushes and opens a PR
+  (dry-run by default; failing gates stop before commit).
+- `release` bumps `Cargo.toml` + CHANGELOG, commits `chore(release): vX.Y.Z`, tags and pushes so
+  `release.yml` publishes the artifacts.
+- Dry-run by default, path/branch validation, no secrets in outputs, `--workdir` refuses dirty trees.
+- Slash `/community` + `hermes community`, skill `engineering/community-build`.
+- Install: `curl -fsSL https://raw.githubusercontent.com/Hermes-cli-rs/community-build-rs/main/install.sh | sh`

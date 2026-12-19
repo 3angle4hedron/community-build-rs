@@ -124,7 +124,7 @@ enum Cmd {
         /// Extra direction for the master brain
         #[arg(long)]
         note: Option<String>,
-        /// Delegation when the plan has no writable changes: auto | claude | codex | local
+        /// Delegation when the plan has no writable changes: auto | claude | codex | hermes | local
         #[arg(long)]
         delegate: Option<String>,
         /// Machine-readable output

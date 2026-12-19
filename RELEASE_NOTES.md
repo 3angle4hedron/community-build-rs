@@ -1,3 +1,12 @@
+# community-build-rs v0.2.0
+
+- Retry caps + per-pass budget; failures comment on the issue and label `needs-human` when out
+  of retries or CI is red.
+- `hermes` delegation fallback (`hermes -z`, default profile) when the master brain returns
+  note-only plans.
+- Timer service covers the public Hermes-cli-rs repo list.
+- End-to-end mock-diff test: apply → branch → tests → PR body → merge → release.
+
 # community-build-rs v0.1.0
 
 Community release loop: issues and build requests -> master brain plan -> branch -> gates -> PR ->

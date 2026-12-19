@@ -172,7 +172,7 @@ fn load_agent_state() -> Value {
         .unwrap_or_else(|| json!({"version": 1, "processed": {}}))
 }
 
-/// True when an issue should be skipped (already has an open PR, merged or released).
+/// True when an issue should be skipped (already has an open PR, merged, released or needs a human).
 pub fn issue_already_processed(state: &Value, key: &str) -> bool {
     let status = state
         .get("processed")
@@ -180,7 +180,63 @@ pub fn issue_already_processed(state: &Value, key: &str) -> bool {
         .and_then(|r| r.get("status"))
         .and_then(|v| v.as_str())
         .unwrap_or("");
-    matches!(status, "pr-open" | "merged" | "released")
+    matches!(status, "pr-open" | "merged" | "released" | "needs-human")
+}
+
+/// Number of failed attempts recorded for one issue.
+pub fn attempts_of(state: &Value, key: &str) -> u32 {
+    state
+        .get("processed")
+        .and_then(|p| p.get(key))
+        .and_then(|r| r.get("attempts"))
+        .and_then(|v| v.as_u64())
+        .unwrap_or(0) as u32
+}
+
+/// Maximum attempts per issue (`COMMUNITY_BUILD_MAX_ATTEMPTS`, default 3).
+pub fn max_attempts() -> u32 {
+    std::env::var("COMMUNITY_BUILD_MAX_ATTEMPTS")
+        .ok()
+        .and_then(|v| v.trim().parse::<u32>().ok())
+        .filter(|n| *n >= 1)
+        .unwrap_or(3)
+}
+
+/// Maximum issues processed per pass (`COMMUNITY_BUILD_MAX_ISSUES`, default 5).
+pub fn max_issues_per_pass() -> usize {
+    std::env::var("COMMUNITY_BUILD_MAX_ISSUES")
+        .ok()
+        .and_then(|v| v.trim().parse::<usize>().ok())
+        .filter(|n| *n >= 1)
+        .unwrap_or(5)
+}
+
+/// Comment on the issue about a failed attempt and label it `needs-human` once out of retries.
+fn notify_failure(
+    repo: &str,
+    number: u64,
+    msg: &str,
+    attempts: u32,
+    apply: bool,
+    force_label: bool,
+) {
+    if !apply {
+        return;
+    }
+    let max = max_attempts();
+    let body = if attempts >= max || force_label {
+        format!(
+            "community-build agent: {msg} (attempt {attempts}/{max}) — labelled `needs-human`, leaving this for a human."
+        )
+    } else {
+        format!(
+            "community-build agent: {msg} (attempt {attempts}/{max}; retrying on the next pass)."
+        )
+    };
+    let _ = gh::issue_comment(repo, number, &body);
+    if attempts >= max || force_label {
+        let _ = gh::add_label(repo, number, "needs-human");
+    }
 }
 
 fn save_record(key: &str, record: Value) {
@@ -208,8 +264,9 @@ pub fn run(opts: &AgentOptions) -> Result<AgentReport, String> {
     if repos.is_empty() {
         return Err("agent needs at least one --repo OWNER/NAME".into());
     }
+    let mut budget = max_issues_per_pass();
     for repo in &repos {
-        match process_repo(repo, opts, &mut report.results) {
+        match process_repo(repo, opts, &mut report.results, &mut budget) {
             Ok(()) => {}
             Err(AgentErr::Killed(reason)) => {
                 report.killed = true;
@@ -237,10 +294,16 @@ pub fn run(opts: &AgentOptions) -> Result<AgentReport, String> {
     Ok(report)
 }
 
-fn process_repo(repo: &str, opts: &AgentOptions, results: &mut Vec<Value>) -> Result<(), AgentErr> {
+fn process_repo(
+    repo: &str,
+    opts: &AgentOptions,
+    results: &mut Vec<Value>,
+    budget: &mut usize,
+) -> Result<(), AgentErr> {
     check_kill()?;
     let signals = gh::list_issues_with_labels(repo, &REQUIRED_LABELS, 50)?;
     let st = load_agent_state();
+    let max_attempts = max_attempts();
     let eligible: Vec<Signal> = signals
         .into_iter()
         .filter(|s| {
@@ -251,7 +314,7 @@ fn process_repo(repo: &str, opts: &AgentOptions, results: &mut Vec<Value>) -> Re
                 Some(n) => format!("{repo}#{n}"),
                 None => return false,
             };
-            has_all && !issue_already_processed(&st, &key)
+            has_all && !issue_already_processed(&st, &key) && attempts_of(&st, &key) < max_attempts
         })
         .collect();
     if eligible.is_empty() {
@@ -264,8 +327,17 @@ fn process_repo(repo: &str, opts: &AgentOptions, results: &mut Vec<Value>) -> Re
     }
     for signal in eligible {
         check_kill()?;
+        if *budget == 0 {
+            results.push(json!({
+                "repo": repo, "status": "budget",
+                "message": format!("pass budget of {} issue(s) reached", max_issues_per_pass()),
+                "at": now()
+            }));
+            break;
+        }
         let number = signal.number.unwrap_or(0);
         let key = format!("{repo}#{number}");
+        *budget = budget.saturating_sub(1);
         match process_issue(repo, &signal, opts) {
             Ok(mut value) => {
                 value["repo"] = json!(repo);
@@ -275,13 +347,16 @@ fn process_repo(repo: &str, opts: &AgentOptions, results: &mut Vec<Value>) -> Re
             }
             Err(AgentErr::Killed(r)) => return Err(AgentErr::Killed(r)),
             Err(AgentErr::Failed(msg)) => {
+                let attempts = attempts_of(&load_agent_state(), &key) + 1;
+                let status = if attempts >= max_attempts { "needs-human" } else { "failed" };
                 save_record(
                     &key,
-                    json!({"status": "failed", "issue": number, "error": msg, "at": now()}),
+                    json!({"status": status, "issue": number, "error": msg, "attempts": attempts, "at": now()}),
                 );
+                notify_failure(repo, number, &msg, attempts, opts.apply, attempts >= max_attempts);
                 results.push(json!({
                     "repo": repo, "issue": number, "title": signal.title,
-                    "status": "failed", "error": msg, "at": now()
+                    "status": status, "error": msg, "attempts": attempts, "at": now()
                 }));
                 let _ = state::log_record("agent", &format!("{key} failed: {msg}"));
             }
@@ -344,8 +419,8 @@ fn find_on_path(bin: &str) -> Option<PathBuf> {
     None
 }
 
-/// Delegate the fix to `claude -p` or `codex exec` (headless) when the brain plan has no
-/// file content of its own.
+/// Delegate the fix to `claude -p`, `codex exec` or `hermes -z` (headless) when the brain plan
+/// has no file content of its own.
 fn delegate_agent(
     dir: &Path,
     signal: &Signal,
@@ -365,21 +440,25 @@ fn delegate_agent(
         }
         "claude" => "claude",
         "codex" => "codex",
+        "hermes" => "hermes",
         _ => {
             if find_on_path("claude").is_some() {
                 "claude"
             } else if find_on_path("codex").is_some() {
                 "codex"
+            } else if find_on_path("hermes").is_some() {
+                "hermes"
             } else {
                 return Err(AgentErr::Failed(
-                    "plan has no writable changes and neither claude nor codex is on PATH".into(),
+                    "plan has no writable changes and none of claude, codex or hermes is on PATH"
+                        .into(),
                 ));
             }
         }
     };
     let prompt = render_prompt(signal, plan);
-    let output = if tool == "claude" {
-        Command::new("claude")
+    let output = match tool {
+        "claude" => Command::new("claude")
             .args([
                 "-p",
                 &prompt,
@@ -389,12 +468,20 @@ fn delegate_agent(
                 "Edit,Write",
             ])
             .current_dir(dir)
-            .output()
-    } else {
-        Command::new("codex")
+            .output(),
+        "codex" => Command::new("codex")
             .args(["exec", "--sandbox", "workspace-write", "--skip-git-repo-check", &prompt])
             .current_dir(dir)
-            .output()
+            .output(),
+        _ => Command::new("hermes")
+            .args(["-z", &prompt])
+            .env(
+                "HERMES_PROFILE",
+                std::env::var("COMMUNITY_BUILD_HERMES_PROFILE")
+                    .unwrap_or_else(|_| "default".into()),
+            )
+            .current_dir(dir)
+            .output(),
     }
     .map_err(|e| AgentErr::Failed(format!("run {tool}: {e}")))?;
     if !output.status.success() {
@@ -565,18 +652,30 @@ fn process_issue(repo: &str, signal: &Signal, opts: &AgentOptions) -> Result<Val
             .filter(|g| !g.ok)
             .map(|g| format!("{}: {}", g.name, g.output.chars().take(300).collect::<String>()))
             .collect();
+        let attempts = attempts_of(&load_agent_state(), &key) + 1;
+        let max = max_attempts();
+        let status = if attempts >= max { "needs-human" } else { "failed" };
         save_record(
             &key,
-            json!({"status": "failed", "issue": number, "branch": branch, "plan": plan.id,
-                   "error": "gates failed", "gates": failed, "at": now()}),
+            json!({"status": status, "issue": number, "branch": branch, "plan": plan.id,
+                   "error": "gates failed", "gates": failed, "attempts": attempts, "at": now()}),
+        );
+        notify_failure(
+            repo,
+            number,
+            "gates failed (fmt/clippy/test/doc)",
+            attempts,
+            opts.apply,
+            attempts >= max,
         );
         return Ok(json!({
             "title": signal.title,
-            "status": "failed",
+            "status": status,
             "plan": plan.id,
             "branch": branch,
             "gates_ok": false,
             "error": "gates failed",
+            "attempts": attempts,
             "gates": gates,
         }));
     }
@@ -649,21 +748,27 @@ fn process_issue(repo: &str, signal: &Signal, opts: &AgentOptions) -> Result<Val
     let checks = wait_for_checks(repo, &pr_ref, opts.poll_interval_s, opts.ci_timeout_s)?;
     check_kill()?;
     if checks != gh::CheckState::Green {
-        let _ = gh::issue_comment(
-            repo,
-            number,
-            &format!(
-                "community-build agent: CI checks failed on {pr_url}; leaving the PR for a human."
-            ),
-        );
+        let attempts = attempts_of(&load_agent_state(), &key) + 1;
+        let max = max_attempts();
+        let status = if attempts >= max { "needs-human" } else { "failed" };
         save_record(
             &key,
-            json!({"status": "failed", "issue": number, "branch": branch, "plan": plan.id,
-                   "pr_number": pr_number, "pr": pr_url, "error": "CI checks failed", "at": now()}),
+            json!({"status": status, "issue": number, "branch": branch, "plan": plan.id,
+                   "pr_number": pr_number, "pr": pr_url, "error": "CI checks failed",
+                   "attempts": attempts, "at": now()}),
+        );
+        notify_failure(
+            repo,
+            number,
+            &format!("CI checks failed on {pr_url}; leaving the PR open for a human"),
+            attempts,
+            opts.apply,
+            true,
         );
         return Ok(json!({
-            "title": signal.title, "status": "failed", "plan": plan.id, "branch": branch,
+            "title": signal.title, "status": status, "plan": plan.id, "branch": branch,
             "pr": pr_url, "pr_number": pr_number, "gates_ok": true, "error": "CI checks failed",
+            "attempts": attempts,
         }));
     }
     gh::merge_pr(repo, &pr_ref)?;
@@ -694,7 +799,7 @@ fn process_issue(repo: &str, signal: &Signal, opts: &AgentOptions) -> Result<Val
     let mut result = json!({
         "title": signal.title, "status": "merged", "plan": plan.id, "branch": branch,
         "pr": pr_url, "pr_number": pr_number, "gates_ok": true, "applied_by": applied_by,
-        "applied_paths": applied_paths, "context_bytes": context.len(),
+        "applied_paths": applied_paths, "context_bytes": context.len(), "gates": gates,
     });
     if let Some(e) = comment_note {
         result["issue_comment_error"] = json!(e);
@@ -759,7 +864,8 @@ mod tests {
             "o/r#2": {"status": "pr-open"},
             "o/r#3": {"status": "merged"},
             "o/r#4": {"status": "failed"},
-            "o/r#5": {"status": "planned"}
+            "o/r#5": {"status": "planned"},
+            "o/r#6": {"status": "needs-human"}
         }});
         assert!(issue_already_processed(&st, "o/r#1"));
         assert!(issue_already_processed(&st, "o/r#2"));
@@ -767,6 +873,23 @@ mod tests {
         assert!(!issue_already_processed(&st, "o/r#4"));
         assert!(!issue_already_processed(&st, "o/r#5"));
         assert!(!issue_already_processed(&st, "o/r#99"));
+        assert!(issue_already_processed(&st, "o/r#6"));
+        assert_eq!(attempts_of(&json!({"processed": {"o/r#4": {"attempts": 2}}}), "o/r#4"), 2);
+        assert_eq!(attempts_of(&json!({}), "o/r#4"), 0);
+    }
+
+    #[test]
+    fn budget_and_attempt_defaults_are_sane() {
+        std::env::remove_var("COMMUNITY_BUILD_MAX_ATTEMPTS");
+        std::env::remove_var("COMMUNITY_BUILD_MAX_ISSUES");
+        assert_eq!(max_attempts(), 3);
+        assert_eq!(max_issues_per_pass(), 5);
+        std::env::set_var("COMMUNITY_BUILD_MAX_ATTEMPTS", "2");
+        std::env::set_var("COMMUNITY_BUILD_MAX_ISSUES", "1");
+        assert_eq!(max_attempts(), 2);
+        assert_eq!(max_issues_per_pass(), 1);
+        std::env::remove_var("COMMUNITY_BUILD_MAX_ATTEMPTS");
+        std::env::remove_var("COMMUNITY_BUILD_MAX_ISSUES");
     }
 
     #[test]

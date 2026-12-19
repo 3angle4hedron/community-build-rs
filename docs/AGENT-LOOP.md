@@ -123,13 +123,17 @@ the edit to a headless coding CLI in the checkout:
 
 - `claude -p <prompt> --permission-mode acceptEdits --allowedTools Edit,Write`
 - `codex exec --sandbox workspace-write --skip-git-repo-check <prompt>`
+- `hermes -z <prompt>` with `HERMES_PROFILE=default` — the Hermes default-profile agent worker
+  (`COMMUNITY_BUILD_HERMES_PROFILE` overrides the profile)
 
-`--delegate claude|codex|auto|local` (or `COMMUNITY_BUILD_DELEGATE`) selects the tool; `local`
-disables delegation and fails the issue instead.
+`--delegate claude|codex|hermes|auto|local` (or `COMMUNITY_BUILD_DELEGATE`) selects the tool;
+`auto` picks the first available of claude, codex, hermes. `local` disables delegation and fails
+the issue instead.
 
 ## systemd user units
 
-`deploy/community-build-agent.service` (Type=oneshot, `community-build agent --apply`) and
+`deploy/community-build-agent.service` (Type=oneshot, `community-build agent --apply` over the
+public Hermes-cli-rs repo list in `COMMUNITY_BUILD_REPOS`) and
 `deploy/community-build-agent.timer` (`OnBootSec=5min`, `OnUnitActiveSec=15min`) are installed by:
 
 ```sh
@@ -143,6 +147,18 @@ journalctl --user -u community-build-agent.service -n 50
 Without `--enable` it only writes the units and prints the enable command. The service inherits
 the user's `~/.hermes/.env` for the master-brain key and needs `gh`, `git`, `cargo` on
 `PATH` (`~/.cargo/bin` is included in the unit).
+
+## Retry caps, budget and failure handling
+
+- **Attempts cap:** every failed attempt increments `attempts` on the issue's state record.
+  After `COMMUNITY_BUILD_MAX_ATTEMPTS` (default 3) the record becomes `needs-human` and the issue
+  is skipped on later passes.
+- **Pass budget:** at most `COMMUNITY_BUILD_MAX_ISSUES` (default 5) issues are processed per
+  pass across all repos; remaining eligible issues wait for the next pass (`status: budget`).
+- **Failures:** a failed attempt comments on the issue (`attempt n/max; retrying…`). When the
+  retries are exhausted — or CI is red — the issue gets the `needs-human` label and a final
+  comment; PRs with red CI stay open for a human.
+- **Kill switch** stops a pass immediately (`status: killed`, exit 0).
 
 ## Safety rules
 

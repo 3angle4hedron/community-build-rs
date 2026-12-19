@@ -7,7 +7,7 @@
 [![Rust](https://img.shields.io/badge/rust-1.85%2B-orange?style=flat-square&logo=rust&logoColor=white)](https://www.rust-lang.org)
 [![CI](https://img.shields.io/github/actions/workflow/status/Hermes-cli-rs/community-build-rs/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/Hermes-cli-rs/community-build-rs/actions/workflows/ci.yml)
 [![license](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue?style=flat-square)](#license)
-[![version](https://img.shields.io/badge/version-0.1.0-informational?style=flat-square)](https://github.com/Hermes-cli-rs/community-build-rs/releases/latest)
+[![version](https://img.shields.io/badge/version-0.2.0-informational?style=flat-square)](https://github.com/Hermes-cli-rs/community-build-rs/releases/latest)
 
 </div>
 
@@ -98,6 +98,9 @@ community-build install-systemd --enable
 ## Safety
 
 - **Dry-run is the default** for `build`, `release` and `agent`; `--apply` is required to write.
+- **Retry cap + budget** for the agent: `COMMUNITY_BUILD_MAX_ATTEMPTS` (default 3 per issue),
+  `COMMUNITY_BUILD_MAX_ISSUES` (default 5 per pass); failures comment on the issue and label it
+  `needs-human` when retries run out or CI is red.
 - **Kill switch** for the agent: `COMMUNITY_BUILD_KILL=1` or the file
   `~/.local/share/community-build/KILL` stops the pass before any gh/git call and between steps.
 - **No direct push to `main`.** Builds land on `feat/…|fix/…|docs/…` branches; only a green PR

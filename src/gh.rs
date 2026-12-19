@@ -117,6 +117,27 @@ pub fn issue_comment(repo: &str, number: u64, body: &str) -> Result<String, Stri
     gh_at_root(&["issue", "comment", &num, "-R", repo, "--body", body])
 }
 
+/// Add a label to an issue in `repo`, creating the label first when it does not exist.
+pub fn add_label(repo: &str, number: u64, label: &str) -> Result<String, String> {
+    let num = number.to_string();
+    let first = gh_at_root(&["issue", "edit", &num, "-R", repo, "--add-label", label]);
+    if first.is_ok() {
+        return first;
+    }
+    let _ = gh_at_root(&[
+        "label",
+        "create",
+        label,
+        "-R",
+        repo,
+        "--color",
+        "d4c5f9",
+        "--description",
+        "Needs a human decision or manual fix",
+    ]);
+    gh_at_root(&["issue", "edit", &num, "-R", repo, "--add-label", label])
+}
+
 /// Find an open PR for `branch` in `repo`; returns `(number, url)` when it exists.
 pub fn open_pr_for_branch(repo: &str, branch: &str) -> Result<Option<(u64, String)>, String> {
     let raw = gh_at_root(&[
