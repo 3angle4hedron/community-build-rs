@@ -1,5 +1,9 @@
 //! Integration test for `community-build agent` dry-run + kill switch against a fake `gh` and a
 //! mock master brain (no network, no writes to GitHub or git).
+//!
+//! Unix-only: the fake `gh` is a chmod-ed `#!/bin/sh` script.
+
+#![cfg(unix)]
 
 use serde_json::Value;
 use std::fs;
