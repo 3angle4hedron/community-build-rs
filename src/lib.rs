@@ -23,6 +23,11 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// Human name of the loop.
 pub const LOOP_NAME: &str = "community-build";
 
+/// Return the loop name and version, e.g. `community-build v0.1.2`.
+pub fn loop_banner() -> String {
+    format!("{} v{}", LOOP_NAME, VERSION)
+}
+
 /// Ask the master brain for a plan from `signals` and validate it.
 pub fn plan_change(
     cfg: &brain::BrainConfig,
@@ -67,4 +72,14 @@ Reply again with a JSON plan whose `changes` contain REAL full file contents in 
 pub fn safe_join_check(root: &Path, rel: &str) -> Result<std::path::PathBuf, String> {
     plan::validate_path(rel)?;
     Ok(root.join(rel))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn loop_banner_starts_with_name_and_version_prefix() {
+        assert!(loop_banner().starts_with("community-build v"));
+    }
 }
