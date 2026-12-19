@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.1.1 — 2026-12-19
+
+### Changed
+
+- Community fix #1: docs: add autonomous agent loop smoke note
+
+
 ## 0.1.0
 
 - `community-build scan [--repo OWNER/NAME]… [--local-only] [--json]`: open GitHub issues +
