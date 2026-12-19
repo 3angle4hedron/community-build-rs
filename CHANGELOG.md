@@ -23,6 +23,13 @@ next-version release.
 - Slash `/community` + `hermes community`, skill `engineering/community-build`.
 - Install: `curl -fsSL https://raw.githubusercontent.com/Hermes-cli-rs/community-build-rs/main/install.sh | sh`
 
+## v0.2.1 — 2026-12-19
+
+### Changed
+
+- Community fix #5: docs(readme): list apply.rs and context.rs in the src tree
+
+
 ## v0.2.0 — 2026-12-19
 
 ### Changed
