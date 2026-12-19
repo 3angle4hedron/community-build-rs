@@ -6,6 +6,9 @@
   note-only plans.
 - Timer service covers the public Hermes-cli-rs repo list.
 - End-to-end mock-diff test: apply → branch → tests → PR body → merge → release.
+- Release sections credit the people behind the change: the `### Thanks` block names the issue
+  reporter, the PR / community-fork owner and every commit author in the merged PR;
+  `community-build release --credit <login>` (repeatable) adds anyone else.
 
 # community-build-rs v0.1.0
 

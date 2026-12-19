@@ -91,6 +91,9 @@ enum Cmd {
         /// Summary line for the changelog
         #[arg(long)]
         note: Option<String>,
+        /// GitHub login to thank in the changelog section (repeatable; credit a community fork)
+        #[arg(long)]
+        credit: Vec<String>,
         /// Commit, tag and push
         #[arg(long)]
         apply: bool,
@@ -169,8 +172,8 @@ fn run(cli: Cli) -> Result<i32, String> {
         Cmd::Build { plan, workdir, apply, dry_run, no_pr, json } => {
             cmd_build(&plan, workdir, apply && !dry_run, no_pr, json)
         }
-        Cmd::Release { repo, workdir, bump, note, apply, json } => {
-            cmd_release(&repo, workdir, &bump, note.as_deref(), apply, json)
+        Cmd::Release { repo, workdir, bump, note, credit, apply, json } => {
+            cmd_release(&repo, workdir, &bump, note.as_deref(), &credit, apply, json)
         }
         Cmd::Agent {
             repo,
@@ -543,6 +546,7 @@ fn cmd_release(
     workdir: Option<PathBuf>,
     bump: &str,
     note: Option<&str>,
+    credit: &[String],
     apply: bool,
     json: bool,
 ) -> Result<i32, String> {
@@ -566,7 +570,7 @@ fn cmd_release(
         emit(&report, json, &format!("dry-run: {current} -> {next} (tag {tag})"));
         return Ok(0);
     }
-    let outcome = release::apply_in_dir(&dir, bump, note)?;
+    let outcome = release::apply_in_dir(&dir, bump, note, credit)?;
     report["current"] = json!(outcome.current);
     report["next"] = json!(outcome.next);
     report["tag"] = json!(outcome.tag);

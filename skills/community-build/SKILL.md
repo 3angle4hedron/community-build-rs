@@ -46,6 +46,11 @@ community-build status --json
 - `build --apply` needs a clean workdir on `main`. Red gates leave the branch local and exit 2.
 - `release --apply` bumps Cargo.toml + CHANGELOG, pushes main, pushes the annotated tag; the
   repo's `release.yml` publishes the release. Never hand-edit a published release.
+- **Credit the people behind the change.** Every release section carries a `### Thanks` block
+  citing the issue reporter, the PR / community-fork owner and every commit author in the merged
+  PR; `release --credit <login>` (repeatable) adds anyone else. The same section goes into
+  CHANGELOG.md and RELEASE_NOTES.md, which the release workflow publishes as the GitHub release
+  body.
 - **A prose plan cannot be applied.** `build --apply` refuses a plan whose changes carry only a
   `note`/`summary` and no file content (`writes []`, repo untouched). When the master brain returns
   notes, re-ask with the concrete requirement: for every changed file give the path and the full

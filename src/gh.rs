@@ -244,6 +244,29 @@ pub fn rollup_state(rollup: &serde_json::Value) -> CheckState {
     }
 }
 
+/// Login of the account that opened a PR. A PR from a community fork carries the fork owner's
+/// login here, which is who a release has to credit for the change.
+pub fn pr_author(repo: &str, pr: &str) -> Result<String, String> {
+    let raw = gh_at_root(&["pr", "view", pr, "-R", repo, "--json", "author"])?;
+    let v: serde_json::Value =
+        serde_json::from_str(&raw).map_err(|e| format!("gh pr view JSON: {e}"))?;
+    Ok(v.pointer("/author/login").and_then(|s| s.as_str()).unwrap_or("").to_string())
+}
+
+/// Author logins of the commits in a PR (a community fork can carry several people). Best effort:
+/// an error or an empty list never blocks a release.
+pub fn pr_commit_authors(repo: &str, pr: &str) -> Vec<String> {
+    let path = format!("repos/{repo}/pulls/{pr}/commits");
+    match gh_at_root(&["api", &path, "--jq", ".[].author.login"]) {
+        Ok(out) => out
+            .lines()
+            .map(|l| l.trim().to_string())
+            .filter(|l| !l.is_empty() && l != "null")
+            .collect(),
+        Err(_) => Vec::new(),
+    }
+}
+
 /// Squash-merge a PR and return the output line.
 pub fn merge_pr(repo: &str, pr: &str) -> Result<String, String> {
     gh_at_root(&["pr", "merge", pr, "-R", repo, "--squash"])

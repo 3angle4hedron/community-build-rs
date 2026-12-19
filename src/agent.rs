@@ -835,7 +835,15 @@ fn process_issue(repo: &str, signal: &Signal, opts: &AgentOptions) -> Result<Val
         _ => "patch",
     };
     let rel_note = format!("Community fix #{number}: {}", plan.title);
-    let rel = release::apply_in_dir(&dir, bump, Some(&rel_note)).map_err(AgentErr::Failed)?;
+    // Credit the people whose work this release carries: the reporter, the PR/fork owner and
+    // every commit author in that PR. Best effort - a lookup failure never blocks the release.
+    let mut credits: Vec<String> = vec![signal.author.clone()];
+    if let Ok(a) = gh::pr_author(repo, &pr_ref) {
+        credits.push(a);
+    }
+    credits.extend(gh::pr_commit_authors(repo, &pr_ref));
+    let rel =
+        release::apply_in_dir(&dir, bump, Some(&rel_note), &credits).map_err(AgentErr::Failed)?;
     let release_url = wait_for_release(repo, &rel.tag, opts.poll_interval_s, opts.ci_timeout_s)?;
     save_record(
         &key,

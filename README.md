@@ -86,6 +86,10 @@ community-build build --plan <plan-id> --apply
 community-build release --repo Hermes-cli-rs/errfix-rs --bump patch
 community-build release --repo Hermes-cli-rs/errfix-rs --bump patch --apply
 
+# credit the people behind a community fork in the changelog section (repeatable)
+community-build release --repo Hermes-cli-rs/errfix-rs --bump patch \
+  --note "fix: crash on an empty config" --credit forker --credit coauthor --apply
+
 community-build status
 
 # autonomous loop: dry-run first, then apply (one pass), or watch until the kill switch
