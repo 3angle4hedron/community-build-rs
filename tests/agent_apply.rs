@@ -1,6 +1,9 @@
 //! End-to-end apply test: mock master brain returns a real unified diff, the agent applies it
 //! on a branch, runs the Rust gates (the added test must pass), commits, pushes and opens a PR
 //! with the expected body — all against a temp git repo and a fake `gh`.
+//! Unix-only: the fake `gh` is a chmod +x /bin/sh script; the crate itself checks on Windows.
+
+#![cfg(unix)]
 
 use serde_json::Value;
 use std::fs;
