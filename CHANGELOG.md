@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.1.2 — 2026-12-19
+
+### Changed
+
+- Community fix #3: Add loop_banner helper to src/lib.rs
+
+
 ## v0.1.1 — 2026-12-19
 
 ### Changed
