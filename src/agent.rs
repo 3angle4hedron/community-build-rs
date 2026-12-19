@@ -442,15 +442,15 @@ fn delegate_agent(
         "codex" => "codex",
         "hermes" => "hermes",
         _ => {
-            if find_on_path("claude").is_some() {
+            if find_on_path("hermes").is_some() {
+                "hermes"
+            } else if find_on_path("claude").is_some() {
                 "claude"
             } else if find_on_path("codex").is_some() {
                 "codex"
-            } else if find_on_path("hermes").is_some() {
-                "hermes"
             } else {
                 return Err(AgentErr::Failed(
-                    "plan has no writable changes and none of claude, codex or hermes is on PATH"
+                    "plan has no writable changes and none of hermes, claude or codex is on PATH"
                         .into(),
                 ));
             }
@@ -632,13 +632,32 @@ fn process_issue(repo: &str, signal: &Signal, opts: &AgentOptions) -> Result<Val
     let branch = unique_branch(&dir, &plan.branch);
     gh::run("git", &["checkout", "-b", &branch], Some(&dir))?;
 
-    // Apply the fix: plan content first, delegated headless agent when there is none.
+    // Apply the fix: plan content first; a note-only plan or a patch that fails
+    // `git apply --check` falls back to a headless agent in the checkout.
     let mut applied_by = String::from("plan");
     let mut applied_paths: Vec<String> = Vec::new();
+    let mut plan_apply_error: Option<String> = None;
     if plan.writable_changes().is_empty() {
         applied_by = delegate_agent(&dir, signal, &plan, opts.delegate.as_deref())?;
     } else {
-        applied_paths = crate::apply::apply_plan_changes(&dir, &plan).map_err(AgentErr::Failed)?;
+        match crate::apply::apply_plan_changes(&dir, &plan) {
+            Ok(paths) => applied_paths = paths,
+            Err(e) => {
+                // Bad diff from the brain: reset the branch and let an agent edit the tree.
+                let _ = gh::run("git", &["checkout", "--", "."], Some(&dir));
+                let _ = gh::run("git", &["clean", "-fd"], Some(&dir));
+                applied_by = match delegate_agent(&dir, signal, &plan, opts.delegate.as_deref()) {
+                    Ok(tool) => tool,
+                    Err(AgentErr::Failed(d)) => {
+                        return Err(AgentErr::Failed(format!(
+                            "plan apply failed: {e}; delegate failed: {d}"
+                        )))
+                    }
+                    Err(other) => return Err(other),
+                };
+                plan_apply_error = Some(e);
+            }
+        }
     }
     check_kill()?;
     let mut gates = gate::run_gates(&dir, true);
@@ -801,6 +820,9 @@ fn process_issue(repo: &str, signal: &Signal, opts: &AgentOptions) -> Result<Val
         "pr": pr_url, "pr_number": pr_number, "gates_ok": true, "applied_by": applied_by,
         "applied_paths": applied_paths, "context_bytes": context.len(), "gates": gates,
     });
+    if let Some(e) = plan_apply_error {
+        result["plan_apply_error"] = json!(e);
+    }
     if let Some(e) = comment_note {
         result["issue_comment_error"] = json!(e);
     }

@@ -58,7 +58,9 @@ The prompt requires a structured JSON plan with **real edits**:
   `version`, `commands`) are accepted by the fallback parser, and a diff placed in `content`
   or a top-level `patch` string is recognised.
 - If the brain answers note-only when a context pack was supplied, the CLI retries once with an
-  explicit "no note-only plans, give contents or diffs" instruction.
+  explicit "no note-only plans, give contents or diffs" instruction. If the returned diff still
+  fails `git apply --check` in the checkout, the agent resets the branch and delegates the edit
+  to a headless agent (`hermes -z` default profile, then claude/codex) rather than failing.
 - Validation: every path (including `+++ b/<path>` headers inside diffs) must stay inside the
   repo (no absolute paths, no `..`, no `.git`); every diff is checked with `git apply --check`
   **before any file is written**; test commands are restricted to safe `cargo …` lines; size
