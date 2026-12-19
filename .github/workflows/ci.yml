@@ -41,6 +41,7 @@ jobs:
           target/release/community-build status --json | grep '"home"' >/dev/null
           target/release/community-build plan --help >/dev/null
           target/release/community-build build --help | grep -- '--dry-run' >/dev/null
+          target/release/community-build agent --help | grep -- '--apply' >/dev/null
       - name: Install script syntax
         run: sh -n install.sh
       - name: Plugin syntax and manifest

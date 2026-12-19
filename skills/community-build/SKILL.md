@@ -33,6 +33,12 @@ community-build build --plan <id> --workdir <checkout> --apply
 community-build release --repo Hermes-cli-rs/<repo> --bump patch      # dry-run
 community-build release --repo Hermes-cli-rs/<repo> --bump patch --apply
 community-build status --json
+
+# autonomous loop: issues labelled bug + errfix + auto-fix -> plan -> fix -> gates -> PR -> CI -> merge -> release
+community-build agent --repo Hermes-cli-rs/<repo> --json                 # dry-run
+community-build agent --repo Hermes-cli-rs/<repo> --apply --once        # one full pass
+community-build agent --repo Hermes-cli-rs/<repo> --apply --watch --interval 300
+community-build install-systemd --enable                                # user service + timer
 ```
 
 ## Rules
@@ -47,6 +53,14 @@ community-build status --json
 - State and plans: `~/.local/share/community-build/`.
 - Never sweep another worker's dirty files into the commit; stage only the plan's paths.
 - Report what the gates printed; a plan is not a merge.
+- The agent loop is dry-run unless `--apply`. Kill switch: `COMMUNITY_BUILD_KILL=1` or
+  `~/.local/share/community-build/KILL` (checked before every step; exits 0 with
+  `killed: true`). State: `~/.local/share/community-build/agent-state.json`.
+- The agent only starts from a clean checkout on `main`; it commits with `commit -s` (DCO),
+  merges only on green CI (`gh pr merge --squash`), then bumps Cargo.toml + Cargo.lock +
+  CHANGELOG and pushes the annotated tag; it waits for `release.yml` to publish the release.
+- If the master-brain plan has no writable changes, the agent delegates to `claude -p` /
+  `codex exec` headless (`--delegate auto|claude|codex|local`).
 
 ## Verification
 

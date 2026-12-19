@@ -26,23 +26,33 @@ pub fn run(cmd: &str, args: &[&str], cwd: Option<&std::path::Path>) -> Result<St
 
 /// List open issues in `repo` (`OWNER/NAME`) as signals.
 pub fn list_issues(repo: &str, limit: u32) -> Result<Vec<Signal>, String> {
+    list_issues_with_labels(repo, &[], limit)
+}
+
+/// List open issues in `repo` carrying every label in `labels` (GitHub AND semantics).
+pub fn list_issues_with_labels(
+    repo: &str,
+    labels: &[&str],
+    limit: u32,
+) -> Result<Vec<Signal>, String> {
     let limit_s = limit.to_string();
-    let raw = run(
-        "gh",
-        &[
-            "issue",
-            "list",
-            "-R",
-            repo,
-            "--state",
-            "open",
-            "--limit",
-            &limit_s,
-            "--json",
-            "number,title,body,labels,author,url,createdAt",
-        ],
-        None,
-    )?;
+    let mut args: Vec<String> = vec![
+        "issue".into(),
+        "list".into(),
+        "-R".into(),
+        repo.to_string(),
+        "--state".into(),
+        "open".into(),
+        "--limit".into(),
+        limit_s,
+    ];
+    for l in labels {
+        args.push("--label".into());
+        args.push((*l).to_string());
+    }
+    args.extend(["--json".into(), "number,title,body,labels,author,url,createdAt".into()]);
+    let refs: Vec<&str> = args.iter().map(String::as_str).collect();
+    let raw = run("gh", &refs, None)?;
     let value: serde_json::Value =
         serde_json::from_str(&raw).map_err(|e| format!("gh issue list JSON: {e}"))?;
     let mut out = Vec::new();
@@ -81,6 +91,175 @@ pub fn list_issues(repo: &str, limit: u32) -> Result<Vec<Signal>, String> {
     }
     sort_signals(&mut out);
     Ok(out)
+}
+
+/// Run `gh` from `/` so local repository detection never interferes (`-R` is always passed).
+pub fn gh_at_root(args: &[&str]) -> Result<String, String> {
+    let mut c = Command::new("gh");
+    c.args(args).current_dir("/");
+    let out = c.output().map_err(|e| format!("run gh: {e}"))?;
+    if !out.status.success() {
+        let err = String::from_utf8_lossy(&out.stderr);
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        return Err(format!(
+            "gh {} failed ({}): {}",
+            args.first().copied().unwrap_or(""),
+            out.status.code().unwrap_or(-1),
+            truncate((err.to_string() + &stdout).trim(), 600)
+        ));
+    }
+    Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
+}
+
+/// Comment on an issue in `repo`.
+pub fn issue_comment(repo: &str, number: u64, body: &str) -> Result<String, String> {
+    let num = number.to_string();
+    gh_at_root(&["issue", "comment", &num, "-R", repo, "--body", body])
+}
+
+/// Find an open PR for `branch` in `repo`; returns `(number, url)` when it exists.
+pub fn open_pr_for_branch(repo: &str, branch: &str) -> Result<Option<(u64, String)>, String> {
+    let raw = gh_at_root(&[
+        "pr",
+        "list",
+        "-R",
+        repo,
+        "--head",
+        branch,
+        "--state",
+        "open",
+        "--json",
+        "number,url",
+        "--limit",
+        "5",
+    ])?;
+    let value: serde_json::Value =
+        serde_json::from_str(&raw).map_err(|e| format!("gh pr list JSON: {e}"))?;
+    if let Some(first) = value.as_array().and_then(|a| a.first()) {
+        let number = first.get("number").and_then(|v| v.as_u64()).unwrap_or(0);
+        let url = first.get("url").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        if number > 0 {
+            return Ok(Some((number, url)));
+        }
+    }
+    Ok(None)
+}
+
+/// Open a PR and return its URL (root cwd; `-R` is explicit).
+pub fn create_pr_root(repo: &str, branch: &str, title: &str, body: &str) -> Result<String, String> {
+    gh_at_root(&[
+        "pr", "create", "-R", repo, "--base", "main", "--head", branch, "--title", title, "--body",
+        body,
+    ])
+}
+
+/// Parse a PR/issue number from its URL.
+pub fn number_from_url(url: &str) -> Option<u64> {
+    url.trim_end_matches('/').rsplit('/').next()?.parse::<u64>().ok()
+}
+
+/// State of the CI checks on a PR.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum CheckState {
+    /// No checks reported yet.
+    None,
+    /// Some check is still queued or running.
+    Pending,
+    /// Every check completed successfully (skipped/neutral allowed).
+    Green,
+    /// At least one check failed/cancelled/timed out.
+    Failed,
+}
+
+/// Read a PR's state and check rollup from `gh pr view --json`.
+pub fn pr_view(repo: &str, pr: &str) -> Result<serde_json::Value, String> {
+    let raw = gh_at_root(&[
+        "pr",
+        "view",
+        pr,
+        "-R",
+        repo,
+        "--json",
+        "state,mergeable,statusCheckRollup,url,number,headRefName",
+    ])?;
+    serde_json::from_str(&raw).map_err(|e| format!("gh pr view JSON: {e}"))
+}
+
+/// Classify a `statusCheckRollup` array (CheckRun + StatusContext entries).
+pub fn rollup_state(rollup: &serde_json::Value) -> CheckState {
+    let items = match rollup.as_array() {
+        Some(a) if !a.is_empty() => a,
+        _ => return CheckState::None,
+    };
+    let mut pending = false;
+    for it in items {
+        // StatusContext: {"state": "SUCCESS"|"PENDING"|"FAILURE"|"ERROR", "context": ...}
+        if let Some(state) = it.get("state").and_then(|v| v.as_str()) {
+            match state.to_ascii_uppercase().as_str() {
+                "SUCCESS" => {}
+                "PENDING" | "EXPECTED" => pending = true,
+                _ => return CheckState::Failed,
+            }
+            continue;
+        }
+        // CheckRun: {"status": "QUEUED"|"IN_PROGRESS"|"COMPLETED", "conclusion": ...}
+        let status = it.get("status").and_then(|v| v.as_str()).unwrap_or("COMPLETED");
+        if !status.eq_ignore_ascii_case("COMPLETED") {
+            pending = true;
+            continue;
+        }
+        let conclusion =
+            it.get("conclusion").and_then(|v| v.as_str()).unwrap_or("").to_ascii_uppercase();
+        match conclusion.as_str() {
+            "SUCCESS" | "SKIPPED" | "NEUTRAL" => {}
+            "" => pending = true,
+            _ => return CheckState::Failed,
+        }
+    }
+    if pending {
+        CheckState::Pending
+    } else {
+        CheckState::Green
+    }
+}
+
+/// Squash-merge a PR and return the output line.
+pub fn merge_pr(repo: &str, pr: &str) -> Result<String, String> {
+    gh_at_root(&["pr", "merge", pr, "-R", repo, "--squash"])
+}
+
+/// Publish state of a GitHub release.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ReleaseState {
+    /// Release exists and is published.
+    Published(String),
+    /// Release exists as a draft or the workflow has not finished.
+    Pending,
+    /// No release yet.
+    Missing,
+}
+
+/// Check `gh release view <tag>` for a published release.
+pub fn release_state(repo: &str, tag: &str) -> ReleaseState {
+    match gh_at_root(&["release", "view", tag, "-R", repo, "--json", "isDraft,url,tagName"]) {
+        Ok(raw) => {
+            if let Ok(v) = serde_json::from_str::<serde_json::Value>(&raw) {
+                let draft = v.get("isDraft").and_then(|d| d.as_bool()).unwrap_or(false);
+                if draft {
+                    return ReleaseState::Pending;
+                }
+                let url = v.get("url").and_then(|u| u.as_str()).unwrap_or("").to_string();
+                if url.is_empty() {
+                    ReleaseState::Pending
+                } else {
+                    ReleaseState::Published(url)
+                }
+            } else {
+                ReleaseState::Pending
+            }
+        }
+        Err(_) => ReleaseState::Missing,
+    }
 }
 
 /// Pick the named issues out of `all`; error when a requested number is missing.
@@ -144,6 +323,33 @@ mod tests {
             url: String::new(),
             created_at: String::new(),
         }
+    }
+
+    #[test]
+    fn parses_pr_urls() {
+        assert_eq!(number_from_url("https://github.com/o/r/pull/123"), Some(123));
+        assert_eq!(number_from_url("https://github.com/o/r/pull/123/"), Some(123));
+        assert_eq!(number_from_url("nope"), None);
+    }
+
+    #[test]
+    fn classifies_check_rollups() {
+        let green = serde_json::json!([
+            {"__typename": "CheckRun", "name": "rust", "status": "COMPLETED", "conclusion": "SUCCESS"},
+            {"__typename": "CheckRun", "name": "optional", "status": "COMPLETED", "conclusion": "SKIPPED"},
+            {"__typename": "StatusContext", "context": "ci", "state": "SUCCESS"}
+        ]);
+        assert_eq!(rollup_state(&green), CheckState::Green);
+        let pending = serde_json::json!([
+            {"__typename": "CheckRun", "name": "rust", "status": "IN_PROGRESS", "conclusion": ""}
+        ]);
+        assert_eq!(rollup_state(&pending), CheckState::Pending);
+        let failed = serde_json::json!([
+            {"__typename": "CheckRun", "name": "rust", "status": "COMPLETED", "conclusion": "FAILURE"}
+        ]);
+        assert_eq!(rollup_state(&failed), CheckState::Failed);
+        assert_eq!(rollup_state(&serde_json::json!([])), CheckState::None);
+        assert_eq!(rollup_state(&serde_json::Value::Null), CheckState::None);
     }
 
     #[test]

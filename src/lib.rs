@@ -3,6 +3,7 @@
 //! The crate is deliberately dependency-light: the master brain is an OpenAI-compatible
 //! HTTP endpoint on loopback, GitHub is driven through the `gh` CLI, and git through `git`.
 
+pub mod agent;
 pub mod brain;
 pub mod gate;
 pub mod gh;

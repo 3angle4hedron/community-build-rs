@@ -33,7 +33,14 @@
 issue, feature request and build request a path to a reviewed PR and a tagged release without the
 maintainer doing the bookkeeping by hand, and without a bot writing to `main`.
 
-**Interfaces:** `community-build scan | plan | build | release | status`
+**Autonomous loop:** `community-build agent [--apply] [--once|--watch]` picks open issues
+labelled `bug`+`errfix`+`auto-fix`, plans with the master brain, applies the fix (plan content,
+or `claude -p` / `codex exec` when the plan is notes-only), runs the gates, commits, opens a PR,
+waits for CI, squash-merges on green, then tags and releases. Dry-run by default. Kill switch:
+`COMMUNITY_BUILD_KILL=1` or `~/.local/share/community-build/KILL`. Units:
+`community-build install-systemd --enable`. See [docs/AGENT-LOOP.md](docs/AGENT-LOOP.md).
+
+**Interfaces:** `community-build scan | plan | build | release | agent | install-systemd | status`
 · slash `/community` and `hermes community` (OG plugin)
 · skill `engineering/community-build`.
 
@@ -75,11 +82,19 @@ community-build release --repo Hermes-cli-rs/errfix-rs --bump patch
 community-build release --repo Hermes-cli-rs/errfix-rs --bump patch --apply
 
 community-build status
+
+# autonomous loop: dry-run first, then apply (one pass), or watch until the kill switch
+community-build agent --repo Hermes-cli-rs/community-build-rs --json
+community-build agent --repo Hermes-cli-rs/community-build-rs --apply --json
+community-build agent --repo Hermes-cli-rs/community-build-rs --apply --watch --interval 300
+community-build install-systemd --enable
 ```
 
 ## Safety
 
-- **Dry-run is the default** for `build` and `release`; `--apply` is required to write.
+- **Dry-run is the default** for `build`, `release` and `agent`; `--apply` is required to write.
+- **Kill switch** for the agent: `COMMUNITY_BUILD_KILL=1` or the file
+  `~/.local/share/community-build/KILL` stops the pass before any gh/git call and between steps.
 - **No direct push to `main`.** Builds land on `feat/…|fix/…|docs/…` branches; only a green PR
   merges. Release commits only bump the version and changelog, then tag.
 - **Paths are checked** against the repo root (no absolute paths, no `..`, no `.git`).
@@ -112,11 +127,12 @@ issues / feature requests / build requests / errfix reports
 
 ```
 community-build-rs/
-├── src/            brain.rs gh.rs signal.rs plan.rs prompt.rs gate.rs release.rs state.rs main.rs
+├── src/            agent.rs brain.rs gh.rs signal.rs plan.rs prompt.rs gate.rs release.rs state.rs main.rs
 ├── tests/          mock_brain.rs (mock master-brain HTTP server)
 ├── plugin/         OG Hermes plugin (slash /community, hermes community)
 ├── skills/         engineering/community-build skill
-├── docs/           COMMUNITY-LOOP.md, LABELS.md
+├── docs/           COMMUNITY-LOOP.md, AGENT-LOOP.md, LABELS.md
+├── deploy/         community-build-agent.service + .timer (systemd user units)
 ├── .github/        workflows (ci, release, audit, community), issue + PR templates
 ├── install.sh      build or fetch binary, install skill + plugin
 ├── stack-part.json self-description for hermes-stack
@@ -126,6 +142,7 @@ community-build-rs/
 ## Docs
 
 - [docs/COMMUNITY-LOOP.md](docs/COMMUNITY-LOOP.md) — the flow, the commands and the gates
+- [docs/AGENT-LOOP.md](docs/AGENT-LOOP.md) — the autonomous updater, its kill switch and systemd units
 - [docs/LABELS.md](docs/LABELS.md) — labels, good first issues, how work is picked
 - [CONTRIBUTING.md](CONTRIBUTING.md) — fork → branch → PR, DCO, gates, releases
 - [SECURITY.md](SECURITY.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)

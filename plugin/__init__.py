@@ -25,6 +25,7 @@ USAGE = (
     "  plan:   master brain (default Hermes profile) -> validated JSON plan\n"
     "  build:  community-build build --plan <id> --dry-run|--apply  (CLI)\n"
     "  release: community-build release --repo OWNER/NAME --bump patch --apply  (CLI)\n"
+    "  agent:   community-build agent --repo OWNER/NAME [--apply]  (dry-run by default; kill switch state/KILL)\n"
     "Examples: /community · /community scan --repo Hermes-cli-rs/Hermes-Agent-Rs · /community status"
 )
 
@@ -70,7 +71,7 @@ def _slash(raw_args: str = "") -> str:
     if tokens[0] == "status":
         _code, text = run_binary(["status", "--json"])
         return text
-    if tokens[0] in ("scan", "plan", "build", "release"):
+    if tokens[0] in ("scan", "plan", "build", "release", "agent", "install-systemd"):
         _code, text = run_binary(tokens)
         return text
     return f"community-build: unknown command {tokens[0]}\n{USAGE}"
@@ -80,7 +81,7 @@ def _cli_setup(parser: Any) -> None:
     parser.add_argument(
         "rest",
         nargs=argparse.REMAINDER,
-        help="scan | plan | build | release | status",
+        help="scan | plan | build | release | agent | install-systemd | status",
     )
 
 
@@ -101,12 +102,12 @@ def register(ctx: Any) -> None:
     ctx.register_command(
         "community",
         _slash,
-        description="Community release loop: scan issues, plan with the master brain, build, release",
-        args_hint="[status|scan --repo OWNER/NAME|plan --repo OWNER/NAME --from-issues N]",
+        description="Community release loop: scan issues, plan with the master brain, build, release, autonomous agent",
+        args_hint="[status|scan --repo OWNER/NAME|plan --repo OWNER/NAME --from-issues N|agent --repo OWNER/NAME]",
     )
     ctx.register_cli_command(
         "community-build",
-        "Community release loop (scan | plan | build | release | status)",
+        "Community release loop (scan | plan | build | release | agent | install-systemd | status)",
         _cli_setup,
         _cli_run,
     )

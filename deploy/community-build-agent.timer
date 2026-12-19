@@ -1,0 +1,11 @@
+[Unit]
+Description=Run the community-build agent periodically
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=15min
+Persistent=true
+Unit=community-build-agent.service
+
+[Install]
+WantedBy=timers.target

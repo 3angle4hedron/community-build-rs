@@ -2,9 +2,10 @@
 
 use clap::{Parser, Subcommand};
 use community_build::state;
-use community_build::{brain, gate, gh, plan::Plan, release, signal};
+use community_build::{agent, brain, gate, gh, plan::Plan, release, signal};
 use serde_json::json;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 #[derive(Parser, Debug)]
 #[command(
@@ -94,6 +95,49 @@ enum Cmd {
         #[arg(long)]
         json: bool,
     },
+    /// Autonomous loop: labelled issues -> master brain plan -> fix -> gates -> PR -> CI -> merge -> release
+    Agent {
+        /// Repo as OWNER/NAME (repeatable; default $COMMUNITY_BUILD_REPOS or Hermes-cli-rs/community-build-rs)
+        #[arg(long)]
+        repo: Vec<String>,
+        /// Local checkout (single-repo runs; default ~/projects/<repo-name>)
+        #[arg(long)]
+        workdir: Option<PathBuf>,
+        /// Perform branch/commit/push/PR/merge/release writes (dry-run by default)
+        #[arg(long)]
+        apply: bool,
+        /// Run exactly one pass (the default; accepted for explicit systemd/CI use)
+        #[arg(long)]
+        once: bool,
+        /// Keep running passes every --interval seconds until the kill switch trips
+        #[arg(long)]
+        watch: bool,
+        /// Seconds between passes in --watch and between CI polls
+        #[arg(long, default_value_t = 30)]
+        interval: u64,
+        /// Seconds to wait for CI checks and the published release
+        #[arg(long, default_value_t = 900)]
+        ci_timeout: u64,
+        /// Extra direction for the master brain
+        #[arg(long)]
+        note: Option<String>,
+        /// Delegation when the plan has no writable changes: auto | claude | codex | local
+        #[arg(long)]
+        delegate: Option<String>,
+        /// Machine-readable output
+        #[arg(long)]
+        json: bool,
+    },
+    /// Install the systemd user service + timer for `community-build agent --apply`
+    #[command(name = "install-systemd")]
+    InstallSystemd {
+        /// Enable and start the timer after installing (`systemctl --user enable --now`)
+        #[arg(long)]
+        enable: bool,
+        /// Target systemd user unit directory (default ~/.config/systemd/user)
+        #[arg(long)]
+        dir: Option<PathBuf>,
+    },
     /// Show state, saved plans and recent actions
     Status {
         #[arg(long)]
@@ -125,8 +169,150 @@ fn run(cli: Cli) -> Result<i32, String> {
         Cmd::Release { repo, workdir, bump, note, apply, json } => {
             cmd_release(&repo, workdir, &bump, note.as_deref(), apply, json)
         }
+        Cmd::Agent {
+            repo,
+            workdir,
+            apply,
+            once,
+            watch,
+            interval,
+            ci_timeout,
+            note,
+            delegate,
+            json,
+        } => {
+            cmd_agent(repo, workdir, apply, once, watch, interval, ci_timeout, note, delegate, json)
+        }
+        Cmd::InstallSystemd { enable, dir } => cmd_install_systemd(enable, dir),
         Cmd::Status { json } => cmd_status(json),
     }
+}
+
+fn emit_agent(report: &agent::AgentReport, json: bool) {
+    if json {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&report.to_json()).unwrap_or_else(|_| "{}".into())
+        );
+        return;
+    }
+    if report.killed {
+        println!("community-build agent: killed — {}", report.kill_reason);
+    }
+    if report.results.is_empty() && !report.killed {
+        println!("community-build agent: no eligible issues");
+    }
+    for r in &report.results {
+        let repo = r.get("repo").and_then(|v| v.as_str()).unwrap_or("");
+        let issue = r.get("issue").and_then(|v| v.as_u64());
+        let status = r.get("status").and_then(|v| v.as_str()).unwrap_or("");
+        let title = r.get("title").and_then(|v| v.as_str()).unwrap_or("");
+        let label = match issue {
+            Some(n) => format!("{repo}#{n}"),
+            None => repo.to_string(),
+        };
+        println!("  {status:<9} {label} {title}");
+        for key in ["plan", "branch", "pr", "release_tag", "release_url", "error", "message"] {
+            if let Some(v) = r.get(key).and_then(|v| v.as_str()) {
+                if !v.is_empty() {
+                    println!("            {key}: {v}");
+                }
+            }
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn cmd_agent(
+    repo: Vec<String>,
+    workdir: Option<PathBuf>,
+    apply: bool,
+    once: bool,
+    watch: bool,
+    interval: u64,
+    ci_timeout: u64,
+    note: Option<String>,
+    delegate: Option<String>,
+    json: bool,
+) -> Result<i32, String> {
+    let opts = agent::AgentOptions {
+        repos: repo,
+        workdir,
+        apply,
+        merge: apply,
+        release: apply,
+        ci_timeout_s: ci_timeout,
+        poll_interval_s: interval.clamp(1, 30),
+        note,
+        delegate,
+    };
+    if watch && !once {
+        loop {
+            if let Some(reason) = agent::kill_switch_reason() {
+                println!("community-build agent: killed — {reason}");
+                return Ok(0);
+            }
+            let report = agent::run(&opts)?;
+            emit_agent(&report, json);
+            if report.killed {
+                return Ok(0);
+            }
+            if let Err(agent::AgentErr::Killed(reason)) =
+                agent::sleep_checking_kill(interval.max(1))
+            {
+                println!("community-build agent: killed — {reason}");
+                return Ok(0);
+            }
+        }
+    }
+    if let Some(reason) = agent::kill_switch_reason() {
+        let report =
+            agent::AgentReport { apply, killed: true, kill_reason: reason, results: Vec::new() };
+        emit_agent(&report, json);
+        return Ok(0);
+    }
+    let report = agent::run(&opts)?;
+    emit_agent(&report, json);
+    Ok(report.exit_code())
+}
+
+const AGENT_SERVICE: &str = include_str!("../deploy/community-build-agent.service");
+const AGENT_TIMER: &str = include_str!("../deploy/community-build-agent.timer");
+
+fn cmd_install_systemd(enable: bool, dir: Option<PathBuf>) -> Result<i32, String> {
+    let base = dir.unwrap_or_else(|| {
+        let home = std::env::var("HOME").unwrap_or_else(|_| ".".into());
+        std::env::var("XDG_CONFIG_HOME")
+            .map(PathBuf::from)
+            .unwrap_or_else(|_| Path::new(&home).join(".config"))
+            .join("systemd")
+            .join("user")
+    });
+    std::fs::create_dir_all(&base).map_err(|e| format!("create {}: {e}", base.display()))?;
+    let service = base.join("community-build-agent.service");
+    let timer = base.join("community-build-agent.timer");
+    std::fs::write(&service, AGENT_SERVICE)
+        .map_err(|e| format!("write {}: {e}", service.display()))?;
+    std::fs::write(&timer, AGENT_TIMER).map_err(|e| format!("write {}: {e}", timer.display()))?;
+    println!("installed {}", service.display());
+    println!("installed {}", timer.display());
+    let _ = Command::new("systemctl").args(["--user", "daemon-reload"]).status();
+    if enable {
+        let out = Command::new("systemctl")
+            .args(["--user", "enable", "--now", "community-build-agent.timer"])
+            .output()
+            .map_err(|e| format!("systemctl --user enable: {e}"))?;
+        if !out.status.success() {
+            return Err(format!(
+                "systemctl --user enable failed: {}",
+                String::from_utf8_lossy(&out.stderr).trim()
+            ));
+        }
+        println!("enabled and started community-build-agent.timer");
+    } else {
+        println!("enable with: systemctl --user enable --now community-build-agent.timer");
+    }
+    Ok(0)
 }
 
 fn cmd_scan(repos: &[String], local_only: bool, limit: u32, json: bool) -> Result<i32, String> {
@@ -346,34 +532,12 @@ fn cmd_release(
         emit(&report, json, &format!("dry-run: {current} -> {next} (tag {tag})"));
         return Ok(0);
     }
-    let dirty = gh::run("git", &["status", "--porcelain"], Some(&dir))?;
-    if !dirty.is_empty() {
-        return Err(format!(
-            "{} has uncommitted changes; commit them before release --apply",
-            dir.display()
-        ));
-    }
-    gh::run("git", &["switch", "main"], Some(&dir))?;
-    gh::run("git", &["pull", "--ff-only"], Some(&dir))?;
-    let new_cargo = release::set_cargo_version(&cargo, &next)?;
-    std::fs::write(&cargo_path, new_cargo).map_err(|e| format!("write Cargo.toml: {e}"))?;
-    let changelog_path = dir.join("CHANGELOG.md");
-    let old = std::fs::read_to_string(&changelog_path).unwrap_or_else(|_| "# Changelog\n".into());
-    let notes = format!("### Changed\n\n- {}\n", note.unwrap_or("Community release"));
-    let new_cl = release::prepend_changelog(
-        &old,
-        &next,
-        &notes,
-        &chrono::Utc::now().format("%Y-%m-%d").to_string(),
-    );
-    std::fs::write(&changelog_path, new_cl).map_err(|e| format!("write CHANGELOG.md: {e}"))?;
-    gh::run("git", &["add", "Cargo.toml", "CHANGELOG.md"], Some(&dir))?;
-    gh::run("git", &["commit", "-m", &format!("chore(release): {tag}")], Some(&dir))?;
-    gh::run("git", &["push", "origin", "main"], Some(&dir))?;
-    gh::run("git", &["tag", "-a", &tag, "-m", &tag], Some(&dir))?;
-    gh::run("git", &["push", "origin", &tag], Some(&dir))?;
-    state::log_record("release", &format!("{repo} {tag}"))?;
-    emit(&report, json, &format!("released {tag} for {repo}"));
+    let outcome = release::apply_in_dir(&dir, bump, note)?;
+    report["current"] = json!(outcome.current);
+    report["next"] = json!(outcome.next);
+    report["tag"] = json!(outcome.tag);
+    state::log_record("release", &format!("{repo} {}", outcome.tag))?;
+    emit(&report, json, &format!("released {} for {repo}", outcome.tag));
     Ok(0)
 }
 

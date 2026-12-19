@@ -19,6 +19,8 @@
     "~/.local/share/community-build/signals.json (last scan)",
     "~/.local/share/community-build/plans/<id>.json (validated plan)",
     "~/.local/share/community-build/state.json (action records)",
+    "~/.local/share/community-build/agent-state.json (agent loop processed issues)",
+    "deploy/community-build-agent.{service,timer} installed to ~/.config/systemd/user via install-systemd; kill switch COMMUNITY_BUILD_KILL=1 or state/KILL",
     "branch + commits + PR in the target repo; tag vX.Y.Z for a release"
   ],
   "interfaces": {
@@ -27,7 +29,9 @@
       "community-build plan --repo OWNER/NAME --from-issues 12,34 [--local] [--note TEXT] [--json]",
       "community-build build --plan ID [--workdir DIR] [--apply] [--dry-run] [--no-pr] [--json]",
       "community-build release --repo OWNER/NAME [--bump patch|minor|major] [--apply] [--workdir DIR] [--json]",
-      "community-build status [--json]"
+      "community-build status [--json]",
+      "community-build agent [--repo OWNER/NAME]... [--apply] [--once|--watch] [--interval SECS] [--ci-timeout SECS] [--delegate auto|claude|codex|local] [--json]",
+      "community-build install-systemd [--enable] [--dir DIR]"
     ],
     "http": "none (loopback client only)",
     "plugins": ["OG Hermes plugin community-build: slash /community, CLI hermes community"]

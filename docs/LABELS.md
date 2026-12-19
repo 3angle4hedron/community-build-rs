@@ -5,6 +5,8 @@
 | `bug` | Something is broken or behaves wrong | reporters, maintainers |
 | `enhancement` | A feature request | reporters, maintainers |
 | `build-request` | A request for the community loop to build a specific version, target or fix | community, updater |
+| `errfix` | Reported by the `errfix` error reporter (sanitized, signature-deduped) | errfix CLI, maintainers |
+| `auto-fix` | Eligible for the autonomous `community-build agent` loop | maintainers |
 | `good first issue` | Scoped, with a file pointer and an expected test; safe for a first PR | new contributors |
 | `help wanted` | Maintainers want a hand; no fixed design yet | contributors |
 | `documentation` | Docs, README, templates, diagrams | contributors |
@@ -21,6 +23,13 @@ A `good first issue` should:
 
 Maintainers keep a handful open per repo. Contributors: comment on the issue to claim it, then
 follow [CONTRIBUTING.md](../CONTRIBUTING.md).
+
+## Autonomous fixes
+
+An issue carrying all three of `bug`, `errfix` and `auto-fix` is picked up by
+`community-build agent --apply`: master brain plan -> branch -> fix -> gates -> PR -> CI -> merge
+-> tag + release. See [AGENT-LOOP.md](AGENT-LOOP.md). Remove `auto-fix` (or stop the timer / trip
+the kill switch) to keep an issue out of the loop.
 
 ## Build requests
 

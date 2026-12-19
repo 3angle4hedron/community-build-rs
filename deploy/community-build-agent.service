@@ -1,0 +1,14 @@
+[Unit]
+Description=community-build autonomous fix agent (one pass over bug+errfix+auto-fix issues)
+Documentation=https://github.com/Hermes-cli-rs/community-build-rs/blob/main/docs/AGENT-LOOP.md
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/community-build agent --apply
+Environment="PATH=%h/.local/bin:%h/.cargo/bin:/usr/local/bin:/usr/bin:/bin"
+# Kill switch: touch %h/.local/share/community-build/KILL
+# or uncomment: Environment=COMMUNITY_BUILD_KILL=1
+TimeoutStartSec=3600
+Nice=10
