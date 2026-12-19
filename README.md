@@ -135,7 +135,7 @@ issues / feature requests / build requests / errfix reports
 
 ```
 community-build-rs/
-├── src/            agent.rs brain.rs gh.rs signal.rs plan.rs prompt.rs gate.rs release.rs state.rs main.rs
+├── src/            agent.rs apply.rs brain.rs context.rs gate.rs gh.rs main.rs plan.rs prompt.rs release.rs signal.rs state.rs
 ├── tests/          mock_brain.rs (mock master-brain HTTP server)
 ├── plugin/         OG Hermes plugin (slash /community, hermes community)
 ├── skills/         engineering/community-build skill
