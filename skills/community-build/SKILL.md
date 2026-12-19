@@ -59,8 +59,14 @@ community-build install-systemd --enable                                # user s
 - The agent only starts from a clean checkout on `main`; it commits with `commit -s` (DCO),
   merges only on green CI (`gh pr merge --squash`), then bumps Cargo.toml + Cargo.lock +
   CHANGELOG and pushes the annotated tag; it waits for `release.yml` to publish the release.
-- If the master-brain plan has no writable changes, the agent delegates to `claude -p` /
-  `codex exec` headless (`--delegate auto|claude|codex|local`).
+- The master-brain prompt includes a context pack (tracked files, recent log, HEAD contents of
+  referenced files) and demands concrete edits: full file text in `changes[].content` or a
+  unified diff in `changes[].patch`, plus `commit_message` and optional `test_commands`.
+  Note-only replies trigger one corrective retry; if still note-only the agent delegates to
+  `claude -p` / `codex exec` headless (`--delegate auto|claude|codex|local`).
+- Every path (including diff `+++ b/<path>`) must stay inside the repo; diffs are checked with
+  `git apply --check` before any write; only safe `cargo` commands are accepted in
+  `test_commands`; PR opens only after all gates pass.
 
 ## Verification
 

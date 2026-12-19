@@ -77,5 +77,8 @@ community-build release --repo Hermes-cli-rs/Hermes-Agent-Rs --bump patch --appl
 
 The brain is the default Hermes profile's OpenAI-compatible API. The model name is the execution
 the profile exposes (`hermes-agent` on the local gateway; `/v1/models` lists it). A `plan` call
-sends a system contract plus the issue bodies and expects one JSON object: `title`, `summary`,
-`version_bump`, `branch`, `changes[]`, `tests[]`, `risk`.
+sends a system contract, the issue bodies and a **context pack** (file list, recent commits and
+the real contents at HEAD of referenced files) and expects one JSON object with concrete edits:
+`title`, `summary`, `version_bump`, `branch`, `commit_message`, `test_commands`, `changes[]`
+(`content` full new file text or `patch` unified diff), `tests[]`, `risk`. Diffs are validated
+with `git apply --check`; every path must stay inside the repo.

@@ -484,13 +484,16 @@ fn process_issue(repo: &str, signal: &Signal, opts: &AgentOptions) -> Result<Val
     if opts.apply && !dir.join(".git").exists() {
         return Err(AgentErr::Failed(format!("{} is not a git checkout", dir.display())));
     }
+    let context = crate::context::collect_context(repo, &dir, std::slice::from_ref(signal));
+    let referenced = crate::context::referenced_files(&dir, std::slice::from_ref(signal));
     let cfg = brain::BrainConfig::from_env().map_err(AgentErr::Failed)?;
-    let plan = crate::plan_change(
+    let plan = crate::plan_change_with_context(
         &cfg,
         repo,
         std::slice::from_ref(signal),
         &[number],
         opts.note.as_deref().unwrap_or(""),
+        &context,
     )
     .map_err(AgentErr::Failed)?;
     check_kill()?;
@@ -503,8 +506,14 @@ fn process_issue(repo: &str, signal: &Signal, opts: &AgentOptions) -> Result<Val
             "plan_title": plan.title,
             "branch": plan.branch,
             "version_bump": plan.version_bump,
+            "commit_message": plan.commit_message,
+            "test_commands": plan.test_commands,
             "changes": plan.writable_changes().iter().map(|c| c.path.clone()).collect::<Vec<_>>(),
+            "change_bytes": plan.writable_changes().iter().map(|c| c.content.len().max(c.patch.len())).collect::<Vec<_>>(),
+            "has_file_contents": plan.writable_changes().iter().any(|c| !c.content.trim().is_empty() || c.is_patch()),
             "notes": plan.notes().iter().map(|c| c.path.clone()).collect::<Vec<_>>(),
+            "context_bytes": context.len(),
+            "context_referenced_files": referenced,
             "workdir": dir.display().to_string(),
             "would_run": [
                 format!("git -C {} switch -c {}", dir.display(), plan.branch),
@@ -538,22 +547,17 @@ fn process_issue(repo: &str, signal: &Signal, opts: &AgentOptions) -> Result<Val
 
     // Apply the fix: plan content first, delegated headless agent when there is none.
     let mut applied_by = String::from("plan");
+    let mut applied_paths: Vec<String> = Vec::new();
     if plan.writable_changes().is_empty() {
         applied_by = delegate_agent(&dir, signal, &plan, opts.delegate.as_deref())?;
     } else {
-        for c in plan.writable_changes() {
-            crate::safe_join_check(&dir, &c.path).map_err(AgentErr::Failed)?;
-            let target = dir.join(&c.path);
-            if let Some(parent) = target.parent() {
-                std::fs::create_dir_all(parent)
-                    .map_err(|e| AgentErr::Failed(format!("create {}: {e}", parent.display())))?;
-            }
-            std::fs::write(&target, c.content.as_bytes())
-                .map_err(|e| AgentErr::Failed(format!("write {}: {e}", target.display())))?;
-        }
+        applied_paths = crate::apply::apply_plan_changes(&dir, &plan).map_err(AgentErr::Failed)?;
     }
     check_kill()?;
-    let gates = gate::run_gates(&dir, true);
+    let mut gates = gate::run_gates(&dir, true);
+    for cmd in &plan.test_commands {
+        gates.push(gate::run_command_line(&dir, cmd));
+    }
     let gates_ok = gate::all_ok(&gates);
     if !gates_ok {
         let failed: Vec<String> = gates
@@ -582,9 +586,15 @@ fn process_issue(repo: &str, signal: &Signal, opts: &AgentOptions) -> Result<Val
     }
     gh::run("git", &["add", "-A"], Some(&dir))?;
     let kind = branch.split('/').next().unwrap_or("feat");
-    let clean_title = plan.title.replace(['\n', '\r'], " ");
-    let subject = format!("{kind}(community): {clean_title}");
-    let mut body_parts = vec![plan.summary.clone()];
+    let subject = plan.subject(kind);
+    let mut body_parts: Vec<String> = Vec::new();
+    let commit_body = plan.commit_body();
+    if !commit_body.is_empty() {
+        body_parts.push(commit_body);
+    }
+    if !plan.summary.is_empty() {
+        body_parts.push(plan.summary.clone());
+    }
     for n in plan.notes() {
         body_parts.push(format!("Note ({}): {}", n.path, n.instructions));
     }
@@ -684,6 +694,7 @@ fn process_issue(repo: &str, signal: &Signal, opts: &AgentOptions) -> Result<Val
     let mut result = json!({
         "title": signal.title, "status": "merged", "plan": plan.id, "branch": branch,
         "pr": pr_url, "pr_number": pr_number, "gates_ok": true, "applied_by": applied_by,
+        "applied_paths": applied_paths, "context_bytes": context.len(),
     });
     if let Some(e) = comment_note {
         result["issue_comment_error"] = json!(e);

@@ -69,6 +69,20 @@ pub fn run_gates(dir: &Path, fix_format: bool) -> Vec<GateResult> {
     ]
 }
 
+/// Run an extra validated `cargo ...` command line from a plan as a gate result.
+pub fn run_command_line(dir: &Path, cmdline: &str) -> GateResult {
+    let parts: Vec<&str> = cmdline.split_whitespace().collect();
+    if parts.is_empty() {
+        return GateResult {
+            name: "plan-command".into(),
+            cmd: cmdline.to_string(),
+            ok: false,
+            output: "empty command".into(),
+        };
+    }
+    run_one(dir, "plan-command", parts[0], &parts[1..], &[])
+}
+
 /// True when every gate passed.
 pub fn all_ok(results: &[GateResult]) -> bool {
     results.iter().all(|r| r.ok)

@@ -4,7 +4,9 @@
 //! HTTP endpoint on loopback, GitHub is driven through the `gh` CLI, and git through `git`.
 
 pub mod agent;
+pub mod apply;
 pub mod brain;
+pub mod context;
 pub mod gate;
 pub mod gh;
 pub mod plan;
@@ -29,10 +31,36 @@ pub fn plan_change(
     numbers: &[u64],
     note: &str,
 ) -> Result<plan::Plan, String> {
-    let user = prompt::build_plan_prompt(repo, signals, note);
+    plan_change_with_context(cfg, repo, signals, numbers, note, "")
+}
+
+/// Ask the master brain for a plan with a compact repository context pack. When the reply is
+/// note-only (no file contents/patches) and a context pack was provided, retry once with a
+/// corrective instruction that demands concrete edits.
+pub fn plan_change_with_context(
+    cfg: &brain::BrainConfig,
+    repo: &str,
+    signals: &[signal::Signal],
+    numbers: &[u64],
+    note: &str,
+    context: &str,
+) -> Result<plan::Plan, String> {
+    let user = prompt::build_plan_prompt_with_context(repo, signals, note, context);
     let reply = brain::chat(cfg, prompt::SYSTEM, &user, 600)?;
     let value = brain::extract_json(&reply)?;
-    plan::Plan::from_value(&value, repo, numbers, &cfg.model)
+    let plan = plan::Plan::from_value(&value, repo, numbers, &cfg.model)?;
+    if plan.writable_changes().is_empty() && !context.trim().is_empty() {
+        let retry = format!(
+            "{user}\n\nYour previous reply was note-only (changes had no file content or patch). \
+Reply again with a JSON plan whose `changes` contain REAL full file contents in `content` \
+(complete file text, no placeholders) or a unified diff in `patch` with `--- a/<path>` and \
+`+++ b/<path>` headers. Do not use action `note` for a concrete change."
+        );
+        let reply2 = brain::chat(cfg, prompt::SYSTEM, &retry, 600)?;
+        let value2 = brain::extract_json(&reply2)?;
+        return plan::Plan::from_value(&value2, repo, numbers, &cfg.model);
+    }
+    Ok(plan)
 }
 
 /// Refuse paths that escape the repo, then join under `root`.

@@ -19,10 +19,15 @@
 
 1. **scan** — collect open GitHub issues from Hermes-cli-rs repos (`gh issue list`) plus open local
    `errfix` error reports into one signal list.
-2. **plan** — send the selected signals to the **master brain** (the default Hermes profile's
-   OpenAI-compatible API on `127.0.0.1:8642/v1`, model `hermes-agent`). The brain answers with one
-   JSON plan: title, summary, branch, version bump, file changes (full content), tests and risk.
-3. **build** — apply the plan on a `feat/…` branch in the local checkout, run the repo gates
+2. **plan** — send the selected signals plus a **context pack** (tracked file list, recent git
+   log, and the real file contents at `HEAD` of files the issue mentions) to the **master brain**
+   (the default Hermes profile's OpenAI-compatible API on `127.0.0.1:8642/v1`, model
+   `hermes-agent`). The brain answers with one structured JSON plan: title, summary, branch,
+   version bump, commit message, test commands, and concrete changes — full new file contents or
+   unified diffs (validated with `git apply --check`), tests and risk. A note-only reply gets one
+   corrective retry; aliases like `files`/`diff`/`commit` are parsed as fallback.
+3. **build** — apply the plan deterministically on a `feat/…` branch in the local checkout
+   (full-content writes + `git apply` patches, every path checked inside the repo), run the repo gates
    (`cargo fmt`, `cargo clippy -D warnings`, `cargo test`, `cargo doc`), commit with a Conventional
    Commit message, push and open the PR. Dry-run unless `--apply`.
 4. **release** — bump the version in `Cargo.toml`, prepend the CHANGELOG section, commit

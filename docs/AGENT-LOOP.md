@@ -26,6 +26,48 @@ flowchart TD
     N --> O[wait for published GitHub release]
 ```
 
+## Context pack and plan contract
+
+Before the master brain is asked for a plan, `community-build` builds a compact **context pack**
+from the local checkout: tracked file list (first 300 paths), recent `git log --oneline -12`,
+and the **actual contents at `HEAD`** of every file the issue mentions (up to 6 files, 6000 chars
+each, 28k total). When the issue names no file, orientation files (`README.md`, `Cargo.toml`,
+`src/lib.rs`, `docs/LABELS.md`) are included.
+
+The prompt requires a structured JSON plan with **real edits**:
+
+```json
+{
+  "title": "Fix the demo function",
+  "summary": "demo() returns 2",
+  "version_bump": "patch",
+  "branch": "fix/community-7-demo",
+  "commit_message": "fix: make demo return 2",
+  "test_commands": ["cargo test --locked"],
+  "changes": [
+    {"path": "src/lib.rs", "action": "update", "content": "…full new file text…"},
+    {"path": "docs/GUIDE.md", "action": "patch", "patch": "--- a/docs/GUIDE.md\n+++ b/docs/GUIDE.md\n@@ …"}
+  ],
+  "tests": ["unit test proves demo() == 2"],
+  "risk": "low"
+}
+```
+
+- `changes[].content` is the **full new file text**; `changes[].patch` is a unified diff
+  (`--- a/<path>` / `+++ b/<path>`). Aliases (`files`, `diff`, `commit`, `new_content`,
+  `version`, `commands`) are accepted by the fallback parser, and a diff placed in `content`
+  or a top-level `patch` string is recognised.
+- If the brain answers note-only when a context pack was supplied, the CLI retries once with an
+  explicit "no note-only plans, give contents or diffs" instruction.
+- Validation: every path (including `+++ b/<path>` headers inside diffs) must stay inside the
+  repo (no absolute paths, no `..`, no `.git`); every diff is checked with `git apply --check`
+  **before any file is written**; test commands are restricted to safe `cargo …` lines; size
+  caps apply.
+- Apply is deterministic: content files are written, patches are applied with
+  `git apply --whitespace=nowarn`, then `cargo fmt`, `clippy --all-targets -- -D warnings`,
+  `test`, `doc` plus the plan's `test_commands` run. The PR opens only when all gates pass;
+  commit/PR title uses the plan's Conventional `commit_message` (or a derived one).
+
 ## Commands
 
 ```sh

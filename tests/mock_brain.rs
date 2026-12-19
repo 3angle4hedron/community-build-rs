@@ -138,3 +138,65 @@ fn binary_scans_local_errfix_and_reports_status() {
     let sv: serde_json::Value = serde_json::from_slice(&status.stdout).unwrap();
     assert_eq!(sv["state"]["records"][0]["kind"], "scan");
 }
+
+#[test]
+fn context_pack_is_sent_and_note_only_reply_retries_for_real_contents() {
+    use community_build::plan_change_with_context;
+    use std::sync::{Arc, Mutex};
+
+    let note_only = serde_json::json!({
+        "title": "Fix demo function",
+        "summary": "notes only",
+        "branch": "fix/community-7-demo",
+        "changes": [{"path": "src/lib.rs", "action": "note", "instructions": "return 2"}]
+    });
+    let concrete = serde_json::json!({
+        "title": "Fix demo function",
+        "summary": "return 2 from demo",
+        "branch": "fix/community-7-demo",
+        "commit_message": "fix: return 2 from demo",
+        "changes": [{"path": "src/lib.rs", "action": "update", "content": "pub fn demo() -> u32 {\n    2\n}\n"}],
+        "test_commands": ["cargo test --locked"]
+    });
+    let bodies: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+    let seen = bodies.clone();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    thread::spawn(move || {
+        for plan in [note_only, concrete] {
+            let Ok((mut s, _)) = listener.accept() else { break };
+            let mut buf = [0u8; 131072];
+            let n = s.read(&mut buf).unwrap_or(0);
+            seen.lock().unwrap().push(String::from_utf8_lossy(&buf[..n]).to_string());
+            let content = format!("```json\n{plan}\n```");
+            let body =
+                serde_json::json!({"choices": [{"message": {"content": content}}]}).to_string();
+            let resp = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                body.len(),
+                body
+            );
+            let _ = s.write_all(resp.as_bytes());
+        }
+    });
+    let cfg = BrainConfig::new(&format!("http://{addr}/v1"), "k", "hermes-agent");
+    let ctx = "### Referenced files at HEAD\n#### src/lib.rs\n```text\npub fn demo() -> u32 {\n    1\n}\n```";
+    let plan = plan_change_with_context(
+        &cfg,
+        "Hermes-cli-rs/community-build-rs",
+        &[signal()],
+        &[7],
+        "",
+        ctx,
+    )
+    .unwrap();
+    let requests = bodies.lock().unwrap();
+    assert_eq!(requests.len(), 2, "note-only reply must trigger one retry");
+    assert!(requests[0].contains("REPOSITORY CONTEXT"), "context pack missing from prompt");
+    assert!(requests[0].contains("pub fn demo() -> u32"), "file contents missing from prompt");
+    assert!(requests[1].contains("note-only"), "retry prompt must demand concrete contents");
+    assert_eq!(plan.writable_changes().len(), 1);
+    assert!(plan.writable_changes()[0].content.contains("2"));
+    assert_eq!(plan.commit_message, "fix: return 2 from demo");
+    assert_eq!(plan.test_commands, vec!["cargo test --locked"]);
+}

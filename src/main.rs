@@ -43,6 +43,9 @@ enum Cmd {
         /// Comma-separated issue numbers; empty = every open issue
         #[arg(long, value_delimiter = ',')]
         from_issues: Vec<u64>,
+        /// Local checkout used to gather the context pack (default derived from repo name)
+        #[arg(long)]
+        workdir: Option<PathBuf>,
         /// Also include local errfix reports
         #[arg(long)]
         local: bool,
@@ -160,8 +163,8 @@ fn main() {
 fn run(cli: Cli) -> Result<i32, String> {
     match cli.cmd {
         Cmd::Scan { repo, local_only, limit, json } => cmd_scan(&repo, local_only, limit, json),
-        Cmd::Plan { repo, from_issues, local, note, json } => {
-            cmd_plan(&repo, &from_issues, local, note.as_deref(), json)
+        Cmd::Plan { repo, from_issues, workdir, local, note, json } => {
+            cmd_plan(&repo, &from_issues, workdir, local, note.as_deref(), json)
         }
         Cmd::Build { plan, workdir, apply, dry_run, no_pr, json } => {
             cmd_build(&plan, workdir, apply && !dry_run, no_pr, json)
@@ -345,6 +348,7 @@ fn cmd_scan(repos: &[String], local_only: bool, limit: u32, json: bool) -> Resul
 fn cmd_plan(
     repo: &str,
     numbers: &[u64],
+    workdir: Option<PathBuf>,
     local: bool,
     note: Option<&str>,
     json: bool,
@@ -359,12 +363,35 @@ fn cmd_plan(
         return Err(format!("no open issues in {repo} to plan from"));
     }
     let cfg = brain::BrainConfig::from_env()?;
-    let plan = community_build::plan_change(&cfg, repo, &chosen, numbers, note.unwrap_or(""))?;
+    let dir = workdir.unwrap_or_else(|| default_workdir(repo));
+    let context = community_build::context::collect_context(repo, &dir, &chosen);
+    let referenced = community_build::context::referenced_files(&dir, &chosen);
+    let plan = community_build::plan_change_with_context(
+        &cfg,
+        repo,
+        &chosen,
+        numbers,
+        note.unwrap_or(""),
+        &context,
+    )?;
     let path = plan.save()?;
     state::log_record("plan", &format!("{} -> {}", plan.id, path.display()))?;
     if json {
-        println!("{}", json!({"plan": plan, "path": path.display().to_string()}));
+        println!(
+            "{}",
+            json!({
+                "plan": plan,
+                "path": path.display().to_string(),
+                "context_bytes": context.len(),
+                "context_referenced_files": referenced,
+            })
+        );
     } else {
+        println!(
+            "  context: {} bytes · referenced files: {}",
+            context.len(),
+            if referenced.is_empty() { "(none)".to_string() } else { referenced.join(", ") }
+        );
         println!("plan {}  {}", plan.id, plan.title);
         if !plan.summary.is_empty() {
             println!("  summary: {}", plan.summary);
@@ -376,7 +403,19 @@ fn cmd_plan(
         );
         println!("  saved:   {}", path.display());
         for c in &plan.changes {
-            println!("  change:  {} [{}] {} bytes", c.path, c.action, c.content.len());
+            println!(
+                "  change:  {} [{}] content={} bytes patch={} bytes",
+                c.path,
+                c.action,
+                c.content.len(),
+                c.patch.len()
+            );
+        }
+        if !plan.commit_message.is_empty() {
+            println!("  commit:  {}", plan.commit_message.lines().next().unwrap_or(""));
+        }
+        if !plan.test_commands.is_empty() {
+            println!("  tests:   {}", plan.test_commands.join(" · "));
         }
         for n in &plan.notes() {
             println!("  note:    {} {}", n.path, n.instructions);
@@ -411,6 +450,9 @@ fn cmd_build(
             dir.display()
         ));
     }
+    if apply && plan.writable_changes().is_empty() {
+        return Err("plan has no writable changes (notes only); nothing to commit".into());
+    }
     let mut report = json!({
         "plan": plan.id,
         "repo": plan.repo,
@@ -438,19 +480,11 @@ fn cmd_build(
         return Err(format!("{} is on `{base}`, not main; switch to main first", dir.display()));
     }
     gh::run("git", &["checkout", "-b", &plan.branch], Some(&dir))?;
-    let mut written = Vec::new();
-    for c in plan.writable_changes() {
-        community_build::safe_join_check(&dir, &c.path)?;
-        let target = dir.join(&c.path);
-        if let Some(parent) = target.parent() {
-            std::fs::create_dir_all(parent)
-                .map_err(|e| format!("create {}: {e}", parent.display()))?;
-        }
-        std::fs::write(&target, c.content.as_bytes())
-            .map_err(|e| format!("write {}: {e}", target.display()))?;
-        written.push(c.path.clone());
+    let written = community_build::apply::apply_plan_changes(&dir, &plan)?;
+    let mut gates = gate::run_gates(&dir, true);
+    for cmd in &plan.test_commands {
+        gates.push(gate::run_command_line(&dir, cmd));
     }
-    let gates = gate::run_gates(&dir, true);
     report["gates"] = json!(gates);
     let ok = gate::all_ok(&gates);
     report["gates_ok"] = json!(ok);
@@ -472,7 +506,7 @@ fn cmd_build(
     }
     gh::run("git", &add, Some(&dir))?;
     let kind = plan.branch.split('/').next().unwrap_or("feat");
-    let subject = format!("{kind}(community): {}", plan.title);
+    let subject = plan.subject(kind);
     let refs = if plan.issues.is_empty() {
         String::new()
     } else {
