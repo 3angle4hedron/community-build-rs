@@ -22,3 +22,9 @@ next-version release.
 - Dry-run by default, path/branch validation, no secrets in outputs, `--workdir` refuses dirty trees.
 - Slash `/community` + `hermes community`, skill `engineering/community-build`.
 - Install: `curl -fsSL https://raw.githubusercontent.com/Hermes-cli-rs/community-build-rs/main/install.sh | sh`
+
+## v0.2.0 — 2026-12-19
+
+### Changed
+
+- Community loop: retry caps, pass budget, needs-human failures, hermes delegate, service repo list, mock-diff apply test
