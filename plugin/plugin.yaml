@@ -1,0 +1,11 @@
+name: community-build
+version: 0.1.0
+description: "Community release loop: scan issues, feature and build requests, plan with the master brain, build a gated PR and release the next version."
+author: community-build-rs contributors
+license: MIT OR Apache-2.0
+homepage: https://github.com/Hermes-cli-rs/community-build-rs
+manifest_version: 2
+kind: standalone
+requires_hermes: ">=0.21.0"
+provides_tools: []
+provides_hooks: []

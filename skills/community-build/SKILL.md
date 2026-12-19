@@ -1,0 +1,56 @@
+---
+name: community-build
+description: "Use when driving the community loop: scan issues and build requests, ask the master brain for a plan, build a gated PR, or cut the next version."
+version: 1.0.0
+author: community-build-rs contributors
+license: MIT OR Apache-2.0
+platforms: [linux]
+metadata:
+  hermes:
+    tags: [community, updater, release, github, issues, master-brain]
+    category: engineering
+    related_skills: [errfix, github, repo-ci-release-template]
+---
+
+# community-build
+
+Community release loop: issues, feature requests and build requests -> master brain plan ->
+branch -> gates -> PR -> next-version release.
+
+## Use it when
+
+- Hunter or a contributor says "build what the community asked for", "turn issue 12 into a PR",
+  "what are people asking for in <repo>", "cut the next version", "run the community loop".
+- You need a planned, reviewed change from GitHub issues + local errfix reports.
+
+## Commands
+
+```sh
+community-build scan --repo Hermes-cli-rs/<repo> --json
+community-build plan --repo Hermes-cli-rs/<repo> --from-issues 12,34
+community-build build --plan <id> --dry-run --json
+community-build build --plan <id> --workdir <checkout> --apply
+community-build release --repo Hermes-cli-rs/<repo> --bump patch      # dry-run
+community-build release --repo Hermes-cli-rs/<repo> --bump patch --apply
+community-build status --json
+```
+
+## Rules
+
+- Dry-run first; `--apply` is the only write path.
+- The master brain is the default Hermes profile API: `http://127.0.0.1:8642/v1`, model
+  `hermes-agent`; key from `COMMUNITY_BUILD_BRAIN_KEY` or `API_SERVER_KEY` in `~/.hermes/.env`.
+  Model `default` is rejected (`unknown_execution`); use `hermes-agent` or the id `/v1/models` lists.
+- `build --apply` needs a clean workdir on `main`. Red gates leave the branch local and exit 2.
+- `release --apply` bumps Cargo.toml + CHANGELOG, pushes main, pushes the annotated tag; the
+  repo's `release.yml` publishes the release. Never hand-edit a published release.
+- State and plans: `~/.local/share/community-build/`.
+- Never sweep another worker's dirty files into the commit; stage only the plan's paths.
+- Report what the gates printed; a plan is not a merge.
+
+## Verification
+
+```sh
+community-build status --json
+cargo test --locked          # in the repo you are changing
+```

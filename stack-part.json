@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "name": "community-build-rs",
+  "tagline": "Community release loop for the Hermes stack: issues, feature and build requests become a master-brain plan, a branch, a gated PR and the next version.",
+  "what_it_is": "Rust crate and CLI `community-build` that runs the community loop: `scan` collects open GitHub issues plus open local errfix reports; `plan` sends the selected signals to the master brain (default Hermes profile API on 127.0.0.1:8642/v1, model hermes-agent) and validates the returned JSON plan (branch prefix, repo-relative paths, version bump, size limit); `build --apply` creates a feat/fix/docs branch, writes the planned files, runs cargo fmt, clippy -D warnings, test and doc, commits with a Conventional Commit, pushes and opens a PR with gh; `release --apply` bumps Cargo.toml and CHANGELOG, commits chore(release): vX.Y.Z, pushes main and the annotated tag so release.yml publishes the artifacts. Everything defaults to dry-run; failing gates stop before commit and exit 2.",
+  "why_it_exists": "Community bug reports, feature requests and build requests should reach a reviewed PR and a tagged release without the maintainer doing the bookkeeping by hand. The loop gives every repo one input path (issues + errfix reports), one planner (the master brain), one gate (fmt/clippy/test/doc), one PR and one release path, and never pushes main from build or force-pushes.",
+  "who_uses_it": [
+    "maintainers of Hermes-cli-rs repos turning issues and build requests into PRs and releases",
+    "community contributors who file build requests and issues that the loop picks up",
+    "the Hermes stack (stack.json part, installed binary + skill + plugin)"
+  ],
+  "inputs": [
+    "GitHub open issues via `gh issue list -R OWNER/NAME --json` (bug, enhancement, build-request)",
+    "local errfix reports at ~/.local/share/errfix/reports.json",
+    "master brain: http://127.0.0.1:8642/v1 (API_SERVER_KEY from ~/.hermes/.env, model hermes-agent)",
+    "local checkout of the target repo (clean, on main) for build/release --apply"
+  ],
+  "outputs": [
+    "~/.local/share/community-build/signals.json (last scan)",
+    "~/.local/share/community-build/plans/<id>.json (validated plan)",
+    "~/.local/share/community-build/state.json (action records)",
+    "branch + commits + PR in the target repo; tag vX.Y.Z for a release"
+  ],
+  "interfaces": {
+    "cli": [
+      "community-build scan [--repo OWNER/NAME]... [--local-only] [--json]",
+      "community-build plan --repo OWNER/NAME --from-issues 12,34 [--local] [--note TEXT] [--json]",
+      "community-build build --plan ID [--workdir DIR] [--apply] [--dry-run] [--no-pr] [--json]",
+      "community-build release --repo OWNER/NAME [--bump patch|minor|major] [--apply] [--workdir DIR] [--json]",
+      "community-build status [--json]"
+    ],
+    "http": "none (loopback client only)",
+    "plugins": ["OG Hermes plugin community-build: slash /community, CLI hermes community"]
+  },
+  "health_check": "community-build status --json",
+  "install": "./install.sh",
+  "depends_on": ["hermes gateway API on 127.0.0.1:8642 (master brain)", "gh", "git", "cargo"],
+  "used_by": ["Hermes-cli-rs repos via build/release", "hermes-stack (stack.json part)"],
+  "license": "MIT OR Apache-2.0",
+  "repo": "https://github.com/Hermes-cli-rs/community-build-rs"
+}
