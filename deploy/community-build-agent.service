@@ -1,6 +1,6 @@
 [Unit]
 Description=community-build autonomous fix agent (one pass over bug+errfix+auto-fix issues)
-Documentation=https://github.com/Hermes-cli-rs/community-build-rs/blob/main/docs/AGENT-LOOP.md
+Documentation=https://github.com/Lobotomy-Labs/community-build-rs/blob/main/docs/AGENT-LOOP.md
 Wants=network-online.target
 After=network-online.target
 
@@ -8,7 +8,7 @@ After=network-online.target
 Type=oneshot
 ExecStart=%h/.local/bin/community-build agent --apply
 Environment="PATH=%h/.local/bin:%h/.cargo/bin:/usr/local/bin:/usr/bin:/bin"
-Environment="COMMUNITY_BUILD_REPOS=Hermes-cli-rs/community-build-rs,Hermes-cli-rs/errfix-rs,Hermes-cli-rs/Hermes-Agent-Rs,Hermes-cli-rs/hermes-stack,Hermes-cli-rs/hermes-powerkit,Hermes-cli-rs/hermes-tui-rs,Hermes-cli-rs/agent-cli-rs,Hermes-cli-rs/audit-agent-rs,Hermes-cli-rs/artbridge-rs,Hermes-cli-rs/bot-avatars-rs,Hermes-cli-rs/config-ref-rs,Hermes-cli-rs/free-council-rs,Hermes-cli-rs/host-exec-rs,Hermes-cli-rs/imgrid-rs,Hermes-cli-rs/license-guard-rs,Hermes-cli-rs/littlebit-hermes-rs,Hermes-cli-rs/lobby-hub-rs,Hermes-cli-rs/lobby-multiplayer-rs,Hermes-cli-rs/platform-dev-rs,Hermes-cli-rs/powerkit-android,Hermes-cli-rs/researcher-loop-rs,Hermes-cli-rs/token-spend-rs,Hermes-cli-rs/Hermes-cli-rs"
+Environment="COMMUNITY_BUILD_REPOS=Lobotomy-Labs/community-build-rs,Lobotomy-Labs/errfix-rs,Lobotomy-Labs/Hermes-Agent-Rs,Lobotomy-Labs/lobotomy-stack,Lobotomy-Labs/hermes-powerkit,Lobotomy-Labs/hermes-tui-rs,Lobotomy-Labs/agent-cli-rs,Lobotomy-Labs/audit-agent-rs,Lobotomy-Labs/artbridge-rs,Lobotomy-Labs/bot-avatars-rs,Lobotomy-Labs/config-ref-rs,Lobotomy-Labs/free-council-rs,Lobotomy-Labs/host-exec-rs,Lobotomy-Labs/imgrid-rs,Lobotomy-Labs/license-guard-rs,Lobotomy-Labs/littlebit-hermes-rs,Lobotomy-Labs/lobby-hub-rs,Lobotomy-Labs/lobby-multiplayer-rs,Lobotomy-Labs/platform-dev-rs,Lobotomy-Labs/powerkit-android,Lobotomy-Labs/researcher-loop-rs,Lobotomy-Labs/token-spend-rs,Lobotomy-Labs/Lobotomy-Labs"
 # Budgets (defaults shown): COMMUNITY_BUILD_MAX_ISSUES=5 per pass, COMMUNITY_BUILD_MAX_ATTEMPTS=3 per issue
 # Kill switch: touch %h/.local/share/community-build/KILL
 # or uncomment: Environment=COMMUNITY_BUILD_KILL=1
