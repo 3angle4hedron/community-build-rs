@@ -1,9 +1,10 @@
 #!/bin/bash
 # Builds the Rattle core without proofs: `rattle build --unproved`, the library crates from source.
-# RATTLE_HOME = the Rattle checkout's `rattle/` folder (has build/rattle).
+# RATTLE_HOME = the Rattle checkout's `rattle/` folder (has build/rattle); defaults to the
+# toolchain path under ~/.local/share.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-home=${RATTLE_HOME:?set RATTLE_HOME to the bootstrapped rattle/ folder}
+home=${RATTLE_HOME:-$HOME/.local/share/rattle-toolchain/rattle-main/rattle}
 out=${1:-$here/build/community-build-rattle}
 mkdir -p "$(dirname "$out")"
 L=$home/library

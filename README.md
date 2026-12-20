@@ -162,6 +162,17 @@ community-build-rs/
 - [SECURITY.md](SECURITY.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
 - [CHANGELOG.md](CHANGELOG.md) · [RELEASE_NOTES.md](RELEASE_NOTES.md) · [stack-part.json](stack-part.json)
 
+## Rattle core
+
+The pure decisions live in a Rattle core (`rattle/core/src/main.rt`, Rust dialect, `--unproved`) with a Rust twin,
+golden vectors and a differential sweep; `rattle/check.sh` builds the core and runs the vectors and
+the sweep against the twin. See [rattle/README.md](rattle/README.md).
+
+```sh
+bash rattle/build.sh
+bash rattle/check.sh
+```
+
 ## License
 
 MIT OR Apache-2.0. See [LICENSE](LICENSE), [LICENSE-MIT](LICENSE-MIT), [LICENSE-APACHE](LICENSE-APACHE).
