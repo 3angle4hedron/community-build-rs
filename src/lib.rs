@@ -7,6 +7,7 @@ pub mod agent;
 pub mod apply;
 pub mod brain;
 pub mod context;
+pub mod forks;
 pub mod gate;
 pub mod gh;
 pub mod plan;

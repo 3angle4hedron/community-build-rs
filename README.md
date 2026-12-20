@@ -102,6 +102,8 @@ community-build install-systemd --enable
 ## Safety
 
 - **Dry-run is the default** for `build`, `release` and `agent`; `--apply` is required to write.
+- **Fork work** is listed by `agent` dry runs: branches on contributors' forks that are ahead of
+  `main`, with their pull request, check result and next step. Read-only; never merged.
 - **Retry cap + budget** for the agent: `COMMUNITY_BUILD_MAX_ATTEMPTS` (default 3 per issue),
   `COMMUNITY_BUILD_MAX_ISSUES` (default 5 per pass); failures comment on the issue and label it
   `needs-human` when retries run out or CI is red.
@@ -139,7 +141,7 @@ issues / feature requests / build requests / errfix reports
 
 ```
 community-build-rs/
-├── src/            agent.rs apply.rs brain.rs context.rs gate.rs gh.rs main.rs plan.rs prompt.rs release.rs signal.rs state.rs
+├── src/            agent.rs apply.rs brain.rs context.rs forks.rs gate.rs gh.rs main.rs plan.rs prompt.rs release.rs signal.rs state.rs
 ├── tests/          mock_brain.rs (mock master-brain HTTP server)
 ├── plugin/         OG Hermes plugin (slash /community, hermes community)
 ├── skills/         engineering/community-build skill

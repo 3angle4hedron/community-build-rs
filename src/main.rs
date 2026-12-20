@@ -226,6 +226,16 @@ fn emit_agent(report: &agent::AgentReport, json: bool) {
             }
         }
     }
+    if !report.forks.is_empty() {
+        println!("fork work not yet merged (nothing is merged or posted):");
+    }
+    for f in &report.forks {
+        let get = |k: &str| f.get(k).and_then(|v| v.as_str()).unwrap_or("");
+        let who = if get("fork").is_empty() { get("repo") } else { get("fork") };
+        let ahead = f.get("ahead").and_then(|v| v.as_u64()).unwrap_or(0);
+        println!("  {:<11} {who} {} (+{ahead}) {}", get("status"), get("branch"), get("pr"));
+        println!("              next: {}", get("next"));
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -272,8 +282,13 @@ fn cmd_agent(
         }
     }
     if let Some(reason) = agent::kill_switch_reason() {
-        let report =
-            agent::AgentReport { apply, killed: true, kill_reason: reason, results: Vec::new() };
+        let report = agent::AgentReport {
+            apply,
+            killed: true,
+            kill_reason: reason,
+            results: Vec::new(),
+            forks: Vec::new(),
+        };
         emit_agent(&report, json);
         return Ok(0);
     }

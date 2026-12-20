@@ -92,6 +92,7 @@ mod tests {
     fn repo() -> tempfile::TempDir {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
+        fs::write(root.join(".gitattributes"), "a.txt text eol=lf\n").unwrap();
         fs::write(root.join("a.txt"), "old\n").unwrap();
         for args in [
             vec!["init", "-q"],

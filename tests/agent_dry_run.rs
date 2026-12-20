@@ -49,6 +49,21 @@ case "$*" in
   *"issue list"*)
     printf '%s' "$FAKE_GH_ISSUES"
     ;;
+  *"repos/o/r/forks"*)
+    printf '%s' '[{"full_name":"c/r","owner":{"login":"c"}}]'
+    ;;
+  *"pr list"*)
+    printf '%s' '[{"number":1,"url":"u/1","state":"MERGED","headRefName":"old","headRefOid":"m1","headRepositoryOwner":{"login":"c"}},{"number":2,"url":"u/2","state":"OPEN","isDraft":false,"mergeable":"MERGEABLE","headRefName":"wip","headRefOid":"o1","headRepositoryOwner":{"login":"c"},"statusCheckRollup":[{"name":"rust","status":"COMPLETED","conclusion":"FAILURE"}]}]'
+    ;;
+  *"repos/c/r/branches"*)
+    printf '%s' '[{"name":"main","commit":{"sha":"same"}},{"name":"old","commit":{"sha":"m1"}},{"name":"wip","commit":{"sha":"o1"}},{"name":"idea","commit":{"sha":"n1"}}]'
+    ;;
+  *"compare/main...c:main"*)
+    printf '%s' '{"ahead_by":0,"behind_by":3}'
+    ;;
+  *"compare/main...c:wip"*|*"compare/main...c:idea"*)
+    printf '%s' '{"ahead_by":2,"behind_by":0}'
+    ;;
   *)
     printf 'unexpected gh call\n' >&2
     exit 9
@@ -114,7 +129,14 @@ fn agent_dry_run_plans_eligible_issue_without_writes() {
     assert_eq!(v["results"][0]["dry_run"], true);
     assert_eq!(v["results"][0]["branch"], "feat/community-12-add-a-smoke-test-note");
     assert_eq!(v["results"][0]["changes"][0], "docs/AGENT-SMOKE.md");
+    let forks = v["forks"].as_array().unwrap();
+    let seen: Vec<(&str, &str)> = forks
+        .iter()
+        .map(|f| (f["branch"].as_str().unwrap(), f["status"].as_str().unwrap()))
+        .collect();
+    assert_eq!(seen, [("wip", "failing"), ("idea", "no-pr")], "{forks:?}");
     let gh_log = fs::read_to_string(&log).unwrap();
+    assert!(!gh_log.contains("pr merge") && !gh_log.contains("comment"));
     assert!(gh_log.contains(
         "issue list -R o/r --state open --limit 50 --label bug --label errfix --label auto-fix"
     ));

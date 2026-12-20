@@ -8,7 +8,7 @@
 
 use crate::plan::Plan;
 use crate::signal::Signal;
-use crate::{brain, gate, gh, release, state};
+use crate::{brain, forks, gate, gh, release, state};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -77,6 +77,8 @@ pub struct AgentReport {
     pub kill_reason: String,
     /// Per-issue results.
     pub results: Vec<Value>,
+    /// Dry-run only: unmerged work on contributors' forks, with the planned next step.
+    pub forks: Vec<Value>,
 }
 
 impl AgentReport {
@@ -89,6 +91,7 @@ impl AgentReport {
             "status": if self.killed { "killed" } else if self.results.iter().any(|r| r["status"] == "failed") { "failed" } else { "ok" },
             "count": self.results.len(),
             "results": self.results,
+            "forks": self.forks,
         })
     }
     /// Process exit code: 0 ok/killed, 2 when any issue failed.
@@ -259,6 +262,7 @@ pub fn run(opts: &AgentOptions) -> Result<AgentReport, String> {
         killed: false,
         kill_reason: String::new(),
         results: vec![],
+        forks: vec![],
     };
     let repos = resolve_repos(&opts.repos);
     if repos.is_empty() {
@@ -279,6 +283,15 @@ pub fn run(opts: &AgentOptions) -> Result<AgentReport, String> {
                     "repo": repo, "status": "failed", "error": msg, "at": now()
                 }));
                 let _ = state::log_record("agent", &format!("{repo} failed: {msg}"));
+            }
+        }
+    }
+    if !opts.apply && !report.killed {
+        for repo in &repos {
+            // Informational, so a failure here does not fail the pass.
+            match forks::scan(repo) {
+                Ok(mut found) => report.forks.append(&mut found),
+                Err(e) => report.forks.push(json!({"repo": repo, "status": "error", "next": e})),
             }
         }
     }
@@ -938,11 +951,17 @@ mod tests {
             killed: false,
             kill_reason: String::new(),
             results: vec![json!({"status": "released"})],
+            forks: vec![],
         };
         assert_eq!(ok.exit_code(), 0);
         assert_eq!(ok.to_json()["status"], "ok");
-        let killed =
-            AgentReport { apply: true, killed: true, kill_reason: "KILL".into(), results: vec![] };
+        let killed = AgentReport {
+            apply: true,
+            killed: true,
+            kill_reason: "KILL".into(),
+            results: vec![],
+            forks: vec![],
+        };
         assert_eq!(killed.exit_code(), 0);
         assert_eq!(killed.to_json()["status"], "killed");
         let failed = AgentReport {
@@ -950,6 +969,7 @@ mod tests {
             killed: false,
             kill_reason: String::new(),
             results: vec![json!({"status": "failed"})],
+            forks: vec![],
         };
         assert_eq!(failed.exit_code(), 2);
         assert_eq!(failed.to_json()["status"], "failed");

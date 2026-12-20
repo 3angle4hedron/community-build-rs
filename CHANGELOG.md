@@ -1,3 +1,9 @@
+# Unreleased
+
+- `community-build agent` dry runs list unmerged work on contributors' forks (branches ahead of
+  `main`, with or without a pull request) and the planned next step for each, under `forks` in
+  `--json`. Read-only: nothing is checked out, commented on or merged.
+
 # community-build-rs v0.2.0
 
 - Retry caps + per-pass budget; failures comment on the issue and label `needs-human` when out
