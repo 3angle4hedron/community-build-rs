@@ -1,14 +1,14 @@
 #!/bin/sh
 # Install community-build-rs: build (or fetch) the Rust `community-build` binary into
-# ~/.local/bin, install the engineering/community-build skill and the OG Lobotomy Labs plugin.
+# ~/.local/bin, install the engineering/community-build skill and the OG Lobotomy plugin.
 # Safe to run again; never touches secrets.
 #
-# PREFIX overrides ~/.local; HERMES_HOME overrides ~/.lobotomy;
+# PREFIX overrides ~/.local; LOBOTOMY_HOME overrides ~/.lobotomy;
 # COMMUNITY_BUILD_SKILLS_DIR overrides ~/.agents/skills/engineering.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 prefix=${PREFIX:-$HOME/.local}
-lobotomy_home=${HERMES_HOME:-$HOME/.lobotomy}
+lobotomy_home=${LOBOTOMY_HOME:-$HOME/.lobotomy}
 skills_dir=${COMMUNITY_BUILD_SKILLS_DIR:-$HOME/.agents/skills/engineering}
 bin_dir="$prefix/bin"
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' "$here/Cargo.toml" | head -n 1)
