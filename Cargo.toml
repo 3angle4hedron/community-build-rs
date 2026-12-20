@@ -7,7 +7,7 @@ license = "MIT OR Apache-2.0"
 description = "Community release loop for the Lobotomy stack: scan issues, feature and build requests, ask the master brain for a plan, branch, gate, PR and next-version release"
 repository = "https://github.com/Lobotomy-Labs/community-build-rs"
 readme = "README.md"
-keywords = ["hermes", "community", "updater", "release", "cli"]
+keywords = ["lobotomy", "community", "updater", "release", "cli"]
 categories = ["command-line-utilities", "development-tools"]
 
 [lib]

@@ -6,6 +6,6 @@ license: MIT OR Apache-2.0
 homepage: https://github.com/Lobotomy-Labs/community-build-rs
 manifest_version: 2
 kind: standalone
-requires_hermes: ">=0.21.0"
+requires_lobotomy: ">=0.21.0"
 provides_tools: []
 provides_hooks: []

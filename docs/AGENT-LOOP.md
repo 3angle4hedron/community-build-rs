@@ -9,7 +9,7 @@ flowchart TD
     A[issues labelled bug + errfix + auto-fix] --> B[community-build agent --apply]
     B --> C[kill switch check<br/>COMMUNITY_BUILD_KILL=1 or state/KILL]
     C -->|tripped| Z[stop immediately, nothing written]
-    C --> D[master brain plan<br/>127.0.0.1:8642, model hermes-agent]
+    C --> D[master brain plan<br/>127.0.0.1:8642, model lobotomy-agent]
     D --> E[clean checkout on main -> branch]
     E --> F{plan has writable files?}
     F -- yes --> G[write plan files]
@@ -60,7 +60,7 @@ The prompt requires a structured JSON plan with **real edits**:
 - If the brain answers note-only when a context pack was supplied, the CLI retries once with an
   explicit "no note-only plans, give contents or diffs" instruction. If the returned diff still
   fails `git apply --check` in the checkout, the agent resets the branch and delegates the edit
-  to a headless agent (`hermes -z` default profile, then claude/codex) rather than failing.
+  to a headless agent (`lobotomy -z` default profile, then claude/codex) rather than failing.
 - Validation: every path (including `+++ b/<path>` headers inside diffs) must stay inside the
   repo (no absolute paths, no `..`, no `.git`); every diff is checked with `git apply --check`
   **before any file is written**; test commands are restricted to safe `cargo …` lines; size
@@ -125,11 +125,11 @@ the edit to a headless coding CLI in the checkout:
 
 - `claude -p <prompt> --permission-mode acceptEdits --allowedTools Edit,Write`
 - `codex exec --sandbox workspace-write --skip-git-repo-check <prompt>`
-- `hermes -z <prompt>` with `HERMES_PROFILE=default` — the Hermes default-profile agent worker
+- `lobotomy -z <prompt>` with `HERMES_PROFILE=default` — the Lobotomy Labs default-profile agent worker
   (`COMMUNITY_BUILD_HERMES_PROFILE` overrides the profile)
 
-`--delegate claude|codex|hermes|auto|local` (or `COMMUNITY_BUILD_DELEGATE`) selects the tool;
-`auto` picks the first available of claude, codex, hermes. `local` disables delegation and fails
+`--delegate claude|codex|lobotomy|auto|local` (or `COMMUNITY_BUILD_DELEGATE`) selects the tool;
+`auto` picks the first available of claude, codex, lobotomy. `local` disables delegation and fails
 the issue instead.
 
 ## systemd user units
@@ -147,7 +147,7 @@ journalctl --user -u community-build-agent.service -n 50
 ```
 
 Without `--enable` it only writes the units and prints the enable command. The service inherits
-the user's `~/.hermes/.env` for the master-brain key and needs `gh`, `git`, `cargo` on
+the user's `~/.lobotomy/.env` for the master-brain key and needs `gh`, `git`, `cargo` on
 `PATH` (`~/.cargo/bin` is included in the unit).
 
 ## Retry caps, budget and failure handling
@@ -176,4 +176,4 @@ the user's `~/.hermes/.env` for the master-brain key and needs `gh`, `git`, `car
 - Release bumps `Cargo.toml`, `Cargo.lock` and `CHANGELOG.md`, pushes `main` and the annotated
   tag, then waits for `release.yml` to publish the GitHub release.
 - Secrets never enter state, plans, prompts or logs; the brain key comes from
-  `COMMUNITY_BUILD_BRAIN_KEY` or `~/.hermes/.env`.
+  `COMMUNITY_BUILD_BRAIN_KEY` or `~/.lobotomy/.env`.

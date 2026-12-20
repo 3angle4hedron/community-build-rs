@@ -113,7 +113,7 @@ fn agent_dry_run_plans_eligible_issue_without_writes() {
         .env("COMMUNITY_BUILD_HOME", dir.path().join("home"))
         .env("COMMUNITY_BUILD_BRAIN_URL", url)
         .env("COMMUNITY_BUILD_BRAIN_KEY", "test-key")
-        .env("COMMUNITY_BUILD_MODEL", "hermes-agent")
+        .env("COMMUNITY_BUILD_MODEL", "lobotomy-agent")
         .env("FAKE_GH_LOG", &log)
         .env("FAKE_GH_ISSUES", issue_json())
         .env("PATH", format!("{}:{}", bin.display(), std::env::var("PATH").unwrap_or_default()))

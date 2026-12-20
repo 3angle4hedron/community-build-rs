@@ -1,7 +1,7 @@
-//! Minimal OpenAI-compatible client for the master brain (default Hermes profile API).
+//! Minimal OpenAI-compatible client for the master brain (default Lobotomy Labs profile API).
 //!
 //! Loopback HTTP only; no TLS stack is linked. Authentication comes from
-//! `COMMUNITY_BUILD_BRAIN_KEY` or `API_SERVER_KEY` in `~/.hermes/.env`.
+//! `COMMUNITY_BUILD_BRAIN_KEY` or `API_SERVER_KEY` in `~/.lobotomy/.env`.
 
 use serde_json::{json, Value};
 use std::env;
@@ -20,7 +20,7 @@ pub struct BrainConfig {
 impl BrainConfig {
     /// Build config from environment: `COMMUNITY_BUILD_BRAIN_URL`, `COMMUNITY_BUILD_BRAIN_KEY`,
     /// `COMMUNITY_BUILD_MODEL`; falls back to the default profile API on port 8642 and the
-    /// `API_SERVER_KEY` entry in `~/.hermes/.env`. Model defaults to `hermes-agent`
+    /// `API_SERVER_KEY` entry in `~/.lobotomy/.env`. Model defaults to `lobotomy-agent`
     /// (the agent execution the default profile exposes).
     pub fn from_env() -> Result<Self, String> {
         let base_url = env::var("COMMUNITY_BUILD_BRAIN_URL")
@@ -30,11 +30,11 @@ impl BrainConfig {
         let model = env::var("COMMUNITY_BUILD_MODEL")
             .ok()
             .filter(|s| !s.is_empty())
-            .unwrap_or_else(|| "hermes-agent".to_string());
+            .unwrap_or_else(|| "lobotomy-agent".to_string());
         let api_key = match env::var("COMMUNITY_BUILD_BRAIN_KEY").ok().filter(|s| !s.is_empty()) {
             Some(k) => k,
             None => read_env_file_key("API_SERVER_KEY").ok_or_else(|| {
-                "no master brain key: set COMMUNITY_BUILD_BRAIN_KEY or API_SERVER_KEY in ~/.hermes/.env"
+                "no master brain key: set COMMUNITY_BUILD_BRAIN_KEY or API_SERVER_KEY in ~/.lobotomy/.env"
                     .to_string()
             })?,
         };
@@ -51,10 +51,10 @@ impl BrainConfig {
     }
 }
 
-/// Read `KEY=value` from `~/.hermes/.env` (values may be quoted).
+/// Read `KEY=value` from `~/.lobotomy/.env` (values may be quoted).
 pub fn read_env_file_key(key: &str) -> Option<String> {
     let home = env::var("HOME").ok()?;
-    let path = std::path::Path::new(&home).join(".hermes").join(".env");
+    let path = std::path::Path::new(&home).join(".lobotomy").join(".env");
     let text = std::fs::read_to_string(path).ok()?;
     for line in text.lines() {
         let line = line.trim();
@@ -274,7 +274,7 @@ mod tests {
             );
             s.write_all(resp.as_bytes()).unwrap();
         });
-        let cfg = BrainConfig::new(&format!("http://{}", addr), "k", "hermes-agent");
+        let cfg = BrainConfig::new(&format!("http://{}", addr), "k", "lobotomy-agent");
         let out = chat(&cfg, "sys", "hi", 10).unwrap();
         assert_eq!(out, "pong");
         handle.join().unwrap();

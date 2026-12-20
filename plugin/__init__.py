@@ -1,9 +1,9 @@
-"""community-build Hermes plugin: drive the community release loop.
+"""community-build Lobotomy Labs plugin: drive the community release loop.
 
 Surfaces:
 
 * slash command ``/community [status | scan --repo R | plan --repo R --from-issues N | help]``
-* CLI subcommand ``hermes community ...`` (passthrough to the Rust binary)
+* CLI subcommand ``lobotomy community ...`` (passthrough to the Rust binary)
 
 Thin glue: the Rust binary ``community-build`` (community-build-rs) does scan/plan/build/release.
 """
@@ -22,11 +22,11 @@ from typing import Any
 USAGE = (
     "Usage: /community [status | scan --repo OWNER/NAME | plan --repo OWNER/NAME --from-issues 12,34 | help]\n"
     "  scan:   open GitHub issues + local errfix reports -> signals\n"
-    "  plan:   master brain (default Hermes profile) -> validated JSON plan\n"
+    "  plan:   master brain (default Lobotomy Labs profile) -> validated JSON plan\n"
     "  build:  community-build build --plan <id> --dry-run|--apply  (CLI)\n"
     "  release: community-build release --repo OWNER/NAME --bump patch --apply  (CLI)\n"
     "  agent:   community-build agent --repo OWNER/NAME [--apply]  (dry-run by default; kill switch state/KILL)\n"
-    "Examples: /community · /community scan --repo Lobotomy-Labs/Hermes-Agent-Rs · /community status"
+    "Examples: /community · /community scan --repo Lobotomy-Labs/Lobotomy Labs-Agent-Rs · /community status"
 )
 
 INSTALL_HOWTO = (

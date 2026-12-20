@@ -152,7 +152,7 @@ fn agent_applies_mock_diff_branch_tests_pr_body_and_releases() {
         .env("COMMUNITY_BUILD_HOME", root.join("home"))
         .env("COMMUNITY_BUILD_BRAIN_URL", url)
         .env("COMMUNITY_BUILD_BRAIN_KEY", "test-key")
-        .env("COMMUNITY_BUILD_MODEL", "hermes-agent")
+        .env("COMMUNITY_BUILD_MODEL", "lobotomy-agent")
         .env("FAKE_GH_LOG", &log)
         .env("FAKE_GH_ISSUES", &issue)
         .env("CARGO_NET_OFFLINE", "true")

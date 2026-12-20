@@ -6,7 +6,7 @@ author: community-build-rs contributors
 license: MIT OR Apache-2.0
 platforms: [linux]
 metadata:
-  hermes:
+  lobotomy:
     tags: [community, updater, release, github, issues, master-brain]
     category: engineering
     related_skills: [errfix, github, repo-ci-release-template]
@@ -40,9 +40,9 @@ community-build status --json
 ## Rules
 
 - Dry-run first; `--apply` is the only write path.
-- The master brain is the default Hermes profile API: `http://127.0.0.1:8642/v1`, model
-  `hermes-agent`; key from `COMMUNITY_BUILD_BRAIN_KEY` or `API_SERVER_KEY` in `~/.hermes/.env`.
-  Model `default` is rejected (`unknown_execution`); use `hermes-agent` or the id `/v1/models` lists.
+- The master brain is the default Lobotomy Labs profile API: `http://127.0.0.1:8642/v1`, model
+  `lobotomy-agent`; key from `COMMUNITY_BUILD_BRAIN_KEY` or `API_SERVER_KEY` in `~/.lobotomy/.env`.
+  Model `default` is rejected (`unknown_execution`); use `lobotomy-agent` or the id `/v1/models` lists.
 - `build --apply` needs a clean workdir on `main`. Red gates leave the branch local and exit 2.
 - `release --apply` bumps Cargo.toml + CHANGELOG, pushes main, pushes the annotated tag; the
   repo's `release.yml` publishes the release. Never hand-edit a published release.
@@ -61,7 +61,7 @@ community-build status --json
   commits with `-s`, pushes, opens a PR, waits for CI, squash-merges on green, comments the issue,
   bumps version + tag and waits for the release. Dry-run unless `--apply`.
 - **Bad brain diff or note-only plan → headless agent fallback.** If a patch fails
-  `git apply --check`, the branch is reset and the edit is delegated to `hermes -z` with
+  `git apply --check`, the branch is reset and the edit is delegated to `lobotomy -z` with
   `HERMES_PROFILE=default` (then claude/codex; `--delegate` overrides). This is how a real
   brain failure still ships a PR.
 - **Retry caps + budget + kill switch.** `COMMUNITY_BUILD_MAX_ATTEMPTS` (default 3) marks an

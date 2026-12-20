@@ -1,14 +1,14 @@
 #!/bin/sh
 # Install community-build-rs: build (or fetch) the Rust `community-build` binary into
-# ~/.local/bin, install the engineering/community-build skill and the OG Hermes plugin.
+# ~/.local/bin, install the engineering/community-build skill and the OG Lobotomy Labs plugin.
 # Safe to run again; never touches secrets.
 #
-# PREFIX overrides ~/.local; HERMES_HOME overrides ~/.hermes;
+# PREFIX overrides ~/.local; HERMES_HOME overrides ~/.lobotomy;
 # COMMUNITY_BUILD_SKILLS_DIR overrides ~/.agents/skills/engineering.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 prefix=${PREFIX:-$HOME/.local}
-hermes_home=${HERMES_HOME:-$HOME/.hermes}
+lobotomy_home=${HERMES_HOME:-$HOME/.lobotomy}
 skills_dir=${COMMUNITY_BUILD_SKILLS_DIR:-$HOME/.agents/skills/engineering}
 bin_dir="$prefix/bin"
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' "$here/Cargo.toml" | head -n 1)
@@ -49,12 +49,12 @@ if [ -f "$here/skills/community-build/SKILL.md" ]; then
 fi
 
 if [ -d "$here/plugin" ] && [ -f "$here/plugin/plugin.yaml" ]; then
-  mkdir -p "$hermes_home/plugins/community-build"
-  cp "$here/plugin/plugin.yaml" "$hermes_home/plugins/community-build/plugin.yaml"
-  cp "$here/plugin/__init__.py" "$hermes_home/plugins/community-build/__init__.py"
+  mkdir -p "$lobotomy_home/plugins/community-build"
+  cp "$here/plugin/plugin.yaml" "$lobotomy_home/plugins/community-build/plugin.yaml"
+  cp "$here/plugin/__init__.py" "$lobotomy_home/plugins/community-build/__init__.py"
 fi
 
 "$bin_dir/community-build" --version
 echo "installed: $bin_dir/community-build"
 echo "skill:     $skills_dir/community-build/SKILL.md"
-echo "plugin:    $hermes_home/plugins/community-build (enable with: hermes plugins enable community-build)"
+echo "plugin:    $lobotomy_home/plugins/community-build (enable with: lobotomy plugins enable community-build)"

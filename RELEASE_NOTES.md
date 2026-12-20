@@ -2,7 +2,7 @@
 
 - Retry caps + per-pass budget; failures comment on the issue and label `needs-human` when out
   of retries or CI is red.
-- `hermes` delegation fallback (`hermes -z`, default profile) when the master brain returns
+- `lobotomy` delegation fallback (`lobotomy -z`, default profile) when the master brain returns
   note-only plans.
 - Timer service covers the public Lobotomy-Labs repo list.
 - End-to-end mock-diff test: apply → branch → tests → PR body → merge → release.
@@ -13,12 +13,12 @@ Community release loop: issues and build requests -> master brain plan -> branch
 next-version release.
 
 - `scan` open GitHub issues and local errfix reports into one signal list.
-- `plan` asks the master brain (default Hermes profile API, model `hermes-agent`) for a validated
+- `plan` asks the master brain (default Lobotomy Labs profile API, model `lobotomy-agent`) for a validated
   JSON plan: branch, changes with full content, version bump, tests, risk.
 - `build` applies a plan on a branch, runs fmt/clippy/test/doc, commits, pushes and opens a PR
   (dry-run by default; failing gates stop before commit).
 - `release` bumps `Cargo.toml` + CHANGELOG, commits `chore(release): vX.Y.Z`, tags and pushes so
   `release.yml` publishes the artifacts.
 - Dry-run by default, path/branch validation, no secrets in outputs, `--workdir` refuses dirty trees.
-- Slash `/community` + `hermes community`, skill `engineering/community-build`.
+- Slash `/community` + `lobotomy community`, skill `engineering/community-build`.
 - Install: `curl -fsSL https://raw.githubusercontent.com/Lobotomy-Labs/community-build-rs/main/install.sh | sh`

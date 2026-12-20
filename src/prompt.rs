@@ -73,7 +73,7 @@ mod tests {
     fn signal() -> Signal {
         Signal {
             source: "github".into(),
-            repo: "Lobotomy-Labs/Hermes-Agent-Rs".into(),
+            repo: "Lobotomy-Labs/Lobotomy Labs-Agent-Rs".into(),
             number: Some(12),
             title: "Add build request template".into(),
             body: "Please add a build request issue form".into(),
@@ -86,8 +86,8 @@ mod tests {
 
     #[test]
     fn prompt_lists_each_signal() {
-        let p = build_plan_prompt("Lobotomy-Labs/Hermes-Agent-Rs", &[signal()], "docs only");
-        assert!(p.contains("Hermes-Agent-Rs#12"));
+        let p = build_plan_prompt("Lobotomy-Labs/Lobotomy Labs-Agent-Rs", &[signal()], "docs only");
+        assert!(p.contains("Lobotomy Labs-Agent-Rs#12"));
         assert!(p.contains("Add build request template"));
         assert!(p.contains("Maintainer direction: docs only"));
         assert!(p.contains("Return the JSON plan only."));

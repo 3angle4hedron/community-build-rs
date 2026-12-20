@@ -8,7 +8,7 @@ flowchart TD
     A[GitHub issue: bug / feature / build request] --> C
     B[Local errfix error report] --> C
     C[community-build scan<br/>signals.json] --> D[community-build plan --repo R --from-issues N]
-    D --> E[master brain<br/>default Hermes profile :8642<br/>model hermes-agent]
+    D --> E[master brain<br/>default Lobotomy Labs profile :8642<br/>model lobotomy-agent]
     E --> F[plan JSON<br/>title, branch, changes, bump, tests, risk]
     F --> G{validate plan<br/>branch prefix · repo-relative paths · size}
     G -- invalid --> X[stop, nothing written]
@@ -30,20 +30,20 @@ flowchart TD
 
 ```sh
 # 1. signals
-community-build scan --repo Lobotomy-Labs/Hermes-Agent-Rs --json
-community-build scan --repo Lobotomy-Labs/Hermes-Agent-Rs --local-only   # errfix reports only
+community-build scan --repo Lobotomy-Labs/Lobotomy Labs-Agent-Rs --json
+community-build scan --repo Lobotomy-Labs/Lobotomy Labs-Agent-Rs --local-only   # errfix reports only
 
 # 2. plan (master brain; saved under ~/.local/share/community-build/plans/)
-community-build plan --repo Lobotomy-Labs/Hermes-Agent-Rs --from-issues 12,34
-community-build plan --repo Lobotomy-Labs/Hermes-Agent-Rs --note "docs only, no code"
+community-build plan --repo Lobotomy-Labs/Lobotomy Labs-Agent-Rs --from-issues 12,34
+community-build plan --repo Lobotomy-Labs/Lobotomy Labs-Agent-Rs --note "docs only, no code"
 
 # 3. build: dry-run, then apply
 community-build build --plan <plan-id> --dry-run --json
-community-build build --plan <plan-id> --workdir ~/projects/hermes-mobile --apply
+community-build build --plan <plan-id> --workdir ~/projects/lobotomy-mobile --apply
 
 # 4. release: dry-run, then apply
-community-build release --repo Lobotomy-Labs/Hermes-Agent-Rs --bump patch
-community-build release --repo Lobotomy-Labs/Hermes-Agent-Rs --bump patch --apply
+community-build release --repo Lobotomy-Labs/Lobotomy Labs-Agent-Rs --bump patch
+community-build release --repo Lobotomy-Labs/Lobotomy Labs-Agent-Rs --bump patch --apply
 ```
 
 ## Configuration
@@ -52,8 +52,8 @@ community-build release --repo Lobotomy-Labs/Hermes-Agent-Rs --bump patch --appl
 |---|---|---|
 | `COMMUNITY_BUILD_HOME` | `~/.local/share/community-build` | state, signals and plans |
 | `COMMUNITY_BUILD_BRAIN_URL` | `http://127.0.0.1:8642/v1` | master brain base URL (http loopback only) |
-| `COMMUNITY_BUILD_BRAIN_KEY` | `API_SERVER_KEY` from `~/.hermes/.env` | bearer token for the brain |
-| `COMMUNITY_BUILD_MODEL` | `hermes-agent` | model name the brain exposes |
+| `COMMUNITY_BUILD_BRAIN_KEY` | `API_SERVER_KEY` from `~/.lobotomy/.env` | bearer token for the brain |
+| `COMMUNITY_BUILD_MODEL` | `lobotomy-agent` | model name the brain exposes |
 | `ERRFIX_REPORTS` | `~/.local/share/errfix/reports.json` | local error reports |
 
 ## State
@@ -75,8 +75,8 @@ community-build release --repo Lobotomy-Labs/Hermes-Agent-Rs --bump patch --appl
 
 ## Master brain
 
-The brain is the default Hermes profile's OpenAI-compatible API. The model name is the execution
-the profile exposes (`hermes-agent` on the local gateway; `/v1/models` lists it). A `plan` call
+The brain is the default Lobotomy Labs profile's OpenAI-compatible API. The model name is the execution
+the profile exposes (`lobotomy-agent` on the local gateway; `/v1/models` lists it). A `plan` call
 sends a system contract, the issue bodies and a **context pack** (file list, recent commits and
 the real contents at HEAD of referenced files) and expects one JSON object with concrete edits:
 `title`, `summary`, `version_bump`, `branch`, `commit_message`, `test_commands`, `changes[]`

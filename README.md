@@ -21,8 +21,8 @@
    `errfix` error reports into one signal list.
 2. **plan** — send the selected signals plus a **context pack** (tracked file list, recent git
    log, and the real file contents at `HEAD` of files the issue mentions) to the **master brain**
-   (the default Hermes profile's OpenAI-compatible API on `127.0.0.1:8642/v1`, model
-   `hermes-agent`). The brain answers with one structured JSON plan: title, summary, branch,
+   (the default Lobotomy Labs profile's OpenAI-compatible API on `127.0.0.1:8642/v1`, model
+   `lobotomy-agent`). The brain answers with one structured JSON plan: title, summary, branch,
    version bump, commit message, test commands, and concrete changes — full new file contents or
    unified diffs (validated with `git apply --check`), tests and risk. A note-only reply gets one
    corrective retry; aliases like `files`/`diff`/`commit` are parsed as fallback.
@@ -46,12 +46,12 @@ waits for CI, squash-merges on green, then tags and releases. Dry-run by default
 `community-build install-systemd --enable`. See [docs/AGENT-LOOP.md](docs/AGENT-LOOP.md).
 
 **Interfaces:** `community-build scan | plan | build | release | agent | install-systemd | status`
-· slash `/community` and `hermes community` (OG plugin)
+· slash `/community` and `lobotomy community` (OG plugin)
 · skill `engineering/community-build`.
 
 **Health:** `community-build status --json`
 
-**Depends on:** the local `hermes` gateway API on `127.0.0.1:8642` (master brain), `gh`, `git`,
+**Depends on:** the local `lobotomy` gateway API on `127.0.0.1:8642` (master brain), `gh`, `git`,
 `cargo`; optional `errfix` report store at `~/.local/share/errfix/reports.json`.
 
 **Used by:** maintainers and contributors of every Lobotomy-Labs repo; the Lobotomy stack
@@ -71,10 +71,10 @@ curl -fsSL https://raw.githubusercontent.com/Lobotomy-Labs/community-build-rs/ma
 
 ```sh
 # what is the community asking for?
-community-build scan --repo Lobotomy-Labs/Hermes-Agent-Rs --json
+community-build scan --repo Lobotomy-Labs/Lobotomy Labs-Agent-Rs --json
 
 # turn issues 12 and 34 into a plan (saved under ~/.local/share/community-build/plans/)
-community-build plan --repo Lobotomy-Labs/Hermes-Agent-Rs --from-issues 12,34
+community-build plan --repo Lobotomy-Labs/Lobotomy Labs-Agent-Rs --from-issues 12,34
 
 # see what building that plan would do (no writes)
 community-build build --plan <plan-id> --dry-run --json
@@ -116,7 +116,7 @@ community-build install-systemd --enable
 - **Gates before commit**: a failing fmt, clippy, test or doc run leaves the branch local and
   exits 2; nothing is pushed.
 - **Secrets stay out.** The master brain key is read from `COMMUNITY_BUILD_BRAIN_KEY` or
-  `API_SERVER_KEY` in `~/.hermes/.env`; it is never printed or written to plan files.
+  `API_SERVER_KEY` in `~/.lobotomy/.env`; it is never printed or written to plan files.
 - **A `--workdir` with uncommitted changes is refused** for `--apply`.
 
 ## Loop diagram
@@ -128,7 +128,7 @@ See [docs/COMMUNITY-LOOP.md](docs/COMMUNITY-LOOP.md) for the Mermaid flow and
 issues / feature requests / build requests / errfix reports
         │  community-build scan
         ▼
-  signals ──► master brain (default Hermes profile, :8642)
+  signals ──► master brain (default Lobotomy Labs profile, :8642)
         │  community-build plan  → plan JSON (branch, changes, bump)
         ▼
   branch ──► write ──► fmt · clippy · test · doc ──► commit ──► push ──► PR
@@ -143,7 +143,7 @@ issues / feature requests / build requests / errfix reports
 community-build-rs/
 ├── src/            agent.rs apply.rs brain.rs context.rs forks.rs gate.rs gh.rs main.rs plan.rs prompt.rs release.rs signal.rs state.rs
 ├── tests/          mock_brain.rs (mock master-brain HTTP server)
-├── plugin/         OG Hermes plugin (slash /community, hermes community)
+├── plugin/         OG Lobotomy Labs plugin (slash /community, lobotomy community)
 ├── skills/         engineering/community-build skill
 ├── docs/           COMMUNITY-LOOP.md, AGENT-LOOP.md, LABELS.md
 ├── deploy/         community-build-agent.service + .timer (systemd user units)
@@ -176,18 +176,18 @@ Everything is Rust: one binary per job, egui for GUIs, no Python/Node runtimes i
 
 | Part | Role |
 |---|---|
-| [hermes-powerkit](https://github.com/Lobotomy-Labs/hermes-powerkit) | setup and control plane |
-| [littlebit-hermes-rs](https://github.com/Lobotomy-Labs/littlebit-hermes-rs) | local skill runtime and tiny models |
+| [lobotomy-powerkit](https://github.com/Lobotomy-Labs/lobotomy-powerkit) | setup and control plane |
+| [littlebit-lobotomy-rs](https://github.com/Lobotomy-Labs/littlebit-lobotomy-rs) | local skill runtime and tiny models |
 | [lobby-multiplayer-rs](https://github.com/Lobotomy-Labs/lobby-multiplayer-rs) | multi-agent build board and group council |
 | [free-council-rs](https://github.com/Lobotomy-Labs/free-council-rs) | free LLM tracker, key page and councils |
 | [lobby-hub-rs](https://github.com/Lobotomy-Labs/lobby-hub-rs) | group-question HTTP hub |
-| [hermes-tui-rs](https://github.com/Lobotomy-Labs/hermes-tui-rs) | terminal front-end |
+| [lobotomy-tui-rs](https://github.com/Lobotomy-Labs/lobotomy-tui-rs) | terminal front-end |
 | [researcher-loop-rs](https://github.com/Lobotomy-Labs/researcher-loop-rs) | free research worker feeding LittleBit |
 | [audit-agent-rs](https://github.com/Lobotomy-Labs/audit-agent-rs) | repo and stack audit CLI |
 | [powerkit-android](https://github.com/Lobotomy-Labs/powerkit-android) | one-click hub and Android app |
 | [bot-avatars-rs](https://github.com/Lobotomy-Labs/bot-avatars-rs) | procedural + realistic-anime avatar generator |
 | [platform-dev-rs](https://github.com/Lobotomy-Labs/platform-dev-rs) | multi-platform dev, emulation and phone CLI + skills + plugin |
-| [config-ref-rs](https://github.com/Lobotomy-Labs/config-ref-rs) | agent CLI (Claude Code) config interop and inspector |
+| [config-ref-rs](https://github.com/Lobotomy-Labs/config-ref-rs) | agent CLI ( Code) config interop and inspector |
 | [license-guard-rs](https://github.com/Lobotomy-Labs/license-guard-rs) | licence policy check and licence-writing CLI + skill |
 | [host-exec-rs](https://github.com/Lobotomy-Labs/host-exec-rs) | token-gated loopback host-command bridge |
 | [agent-cli-rs](https://github.com/Lobotomy-Labs/agent-cli-rs) | clean-room agentic coding CLI |
@@ -196,11 +196,11 @@ Everything is Rust: one binary per job, egui for GUIs, no Python/Node runtimes i
 | secure-tree-rs | repo inventory, git-bundle backup, restore proof, encrypted single-repo snapshot and GitHub hardening CLI + skill |
 | ciphersphere-rs | encrypted messaging core: identities, sealed envelopes, encrypted group state, local blind relay |
 | ballast-rs | investor toolkit: measured strategies, portfolio sizing and drift, bootstrap projections, risk quiz, live quotes |
-| jarvis-vr-rs | voice assistant core, VR client protocol hub and installable WebXR app for Hermes |
+| jarvis-vr-rs | voice assistant core, VR client protocol hub and installable WebXR app for Lobotomy Labs |
 | demiurge-rs | Demiurge studio core (Rust): requests, kinds, measured gate, pricing, catalogue, storefront serve/export, egui floor window |
 | announce-rs | release announcer for X and LinkedIn |
 | oldpy-rs | parity smoke test |
-| hermes-port-rs | port a machine's prior AI setup into Hermes — scan, plan, safe apply, Rust rebuild plans |
+| lobotomy-port-rs | port a machine's prior AI setup into Lobotomy Labs — scan, plan, safe apply, Rust rebuild plans |
 | [artbridge-rs](https://github.com/Lobotomy-Labs/artbridge-rs) | bridge and control client for 19 installed design apps |
 | [token-spend-rs](https://github.com/Lobotomy-Labs/token-spend-rs) | token cost and spend analysis |
 | [errfix-rs](https://github.com/Lobotomy-Labs/errfix-rs) | report errors and fix them |
@@ -208,8 +208,8 @@ Everything is Rust: one binary per job, egui for GUIs, no Python/Node runtimes i
 | [lane-router-rs](https://github.com/Lobotomy-Labs/lane-router-rs) | lane router: work category -> model chain, reasoning effort, fallback and picker |
 | [dag-run-rs](https://github.com/Lobotomy-Labs/dag-run-rs) | DAG node runs: goal -> graph of nodes, parallel ready nodes, write-scope isolation, repair and verify |
 | [skill-router-rs](https://github.com/Lobotomy-Labs/skill-router-rs) | skill router: index the shared skill library and route a task to the expert skills that fit |
-| [hermes-parity-rs](https://github.com/Lobotomy-Labs/hermes-parity-rs) | parity agent group: capability snapshot, parity matrix across every Hermes version, per-version builder agents, check/build/release, timer |
-| [hermes-backup-rs](https://github.com/Lobotomy-Labs/hermes-backup-rs) | profile backup, verify and restore |
+| [lobotomy-parity-rs](https://github.com/Lobotomy-Labs/lobotomy-parity-rs) | parity agent group: capability snapshot, parity matrix across every Lobotomy Labs version, per-version builder agents, check/build/release, timer |
+| [lobotomy-backup-rs](https://github.com/Lobotomy-Labs/lobotomy-backup-rs) | profile backup, verify and restore |
 | [skill-review-rs](https://github.com/Lobotomy-Labs/skill-review-rs) | skill revision review, approve, rollback, protect |
 | [gateway-trust-rs](https://github.com/Lobotomy-Labs/gateway-trust-rs) | gateway TLS pinning and credential hygiene audit |
 | [context-meter-rs](https://github.com/Lobotomy-Labs/context-meter-rs) | chat context usage estimate and compaction planner |

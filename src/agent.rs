@@ -432,7 +432,7 @@ fn find_on_path(bin: &str) -> Option<PathBuf> {
     None
 }
 
-/// Delegate the fix to `claude -p`, `codex exec` or `hermes -z` (headless) when the brain plan
+/// Delegate the fix to `claude -p`, `codex exec` or `lobotomy -z` (headless) when the brain plan
 /// has no file content of its own.
 fn delegate_agent(
     dir: &Path,
@@ -453,17 +453,17 @@ fn delegate_agent(
         }
         "claude" => "claude",
         "codex" => "codex",
-        "hermes" => "hermes",
+        "lobotomy" => "lobotomy",
         _ => {
-            if find_on_path("hermes").is_some() {
-                "hermes"
+            if find_on_path("lobotomy").is_some() {
+                "lobotomy"
             } else if find_on_path("claude").is_some() {
                 "claude"
             } else if find_on_path("codex").is_some() {
                 "codex"
             } else {
                 return Err(AgentErr::Failed(
-                    "plan has no writable changes and none of hermes, claude or codex is on PATH"
+                    "plan has no writable changes and none of lobotomy, claude or codex is on PATH"
                         .into(),
                 ));
             }
@@ -486,7 +486,7 @@ fn delegate_agent(
             .args(["exec", "--sandbox", "workspace-write", "--skip-git-repo-check", &prompt])
             .current_dir(dir)
             .output(),
-        _ => Command::new("hermes")
+        _ => Command::new("lobotomy")
             .args(["-z", &prompt])
             .env(
                 "HERMES_PROFILE",

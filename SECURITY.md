@@ -4,7 +4,7 @@
   (Security tab → Report a vulnerability). Do not open a public issue for a vulnerability.
 - **Scope.** The updater builds from untrusted-in-principle community input, so these are the
   security-relevant boundaries:
-  - the master-brain key (`COMMUNITY_BUILD_BRAIN_KEY` or `API_SERVER_KEY` in `~/.hermes/.env`)
+  - the master-brain key (`COMMUNITY_BUILD_BRAIN_KEY` or `API_SERVER_KEY` in `~/.lobotomy/.env`)
     is only sent to the loopback brain URL (`http://127.0.0.1:8642/v1` by default) and never
     written into plan files, logs or the PR body;
   - `https://` brain URLs are refused: the client speaks plain HTTP to loopback only;
