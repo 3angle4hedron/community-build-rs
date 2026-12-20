@@ -26,12 +26,12 @@ USAGE = (
     "  build:  community-build build --plan <id> --dry-run|--apply  (CLI)\n"
     "  release: community-build release --repo OWNER/NAME --bump patch --apply  (CLI)\n"
     "  agent:   community-build agent --repo OWNER/NAME [--apply]  (dry-run by default; kill switch state/KILL)\n"
-    "Examples: /community · /community scan --repo Hermes-cli-rs/Hermes-Agent-Rs · /community status"
+    "Examples: /community · /community scan --repo Lobotomy-Labs/Hermes-Agent-Rs · /community status"
 )
 
 INSTALL_HOWTO = (
     "community-build binary not found. Install it:\n"
-    "  curl -fsSL https://raw.githubusercontent.com/Hermes-cli-rs/community-build-rs/main/install.sh | sh\n"
+    "  curl -fsSL https://raw.githubusercontent.com/Lobotomy-Labs/community-build-rs/main/install.sh | sh\n"
     "or build from a clone: cargo build --release --locked && cp target/release/community-build ~/.local/bin/"
 )
 

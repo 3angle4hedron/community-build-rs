@@ -28,13 +28,13 @@ fn mock_server(status: &'static str, body: String) -> String {
 fn signal() -> Signal {
     Signal {
         source: "github".into(),
-        repo: "Hermes-cli-rs/Hermes-Agent-Rs".into(),
+        repo: "Lobotomy-Labs/Hermes-Agent-Rs".into(),
         number: Some(12),
         title: "Add a build request issue form".into(),
         body: "Community members want to request builds.".into(),
         labels: vec!["enhancement".into()],
         author: "community".into(),
-        url: "https://github.com/Hermes-cli-rs/Hermes-Agent-Rs/issues/12".into(),
+        url: "https://github.com/Lobotomy-Labs/Hermes-Agent-Rs/issues/12".into(),
         created_at: "2026-12-18T00:00:00Z".into(),
     }
 }
@@ -58,7 +58,7 @@ fn plan_roundtrip_through_mock_master_brain() {
     let body = serde_json::json!({"choices":[{"message":{"content": content}}]}).to_string();
     let url = mock_server("200 OK", body);
     let cfg = BrainConfig::new(&url, "test-key", "hermes-agent");
-    let plan = plan_change(&cfg, "Hermes-cli-rs/Hermes-Agent-Rs", &[signal()], &[12], "docs only")
+    let plan = plan_change(&cfg, "Lobotomy-Labs/Hermes-Agent-Rs", &[signal()], &[12], "docs only")
         .unwrap();
     assert_eq!(plan.title, "Add build request issue form");
     assert_eq!(plan.issues, vec![12]);
@@ -72,7 +72,7 @@ fn plan_surfaces_http_error() {
     let url = mock_server("500 Internal Server Error", "{\"error\":{\"message\":\"boom\"}}".into());
     let cfg = BrainConfig::new(&url, "test-key", "hermes-agent");
     let err =
-        plan_change(&cfg, "Hermes-cli-rs/Hermes-Agent-Rs", &[signal()], &[12], "").unwrap_err();
+        plan_change(&cfg, "Lobotomy-Labs/Hermes-Agent-Rs", &[signal()], &[12], "").unwrap_err();
     assert!(err.contains("HTTP 500"), "{err}");
 }
 
@@ -183,7 +183,7 @@ fn context_pack_is_sent_and_note_only_reply_retries_for_real_contents() {
     let ctx = "### Referenced files at HEAD\n#### src/lib.rs\n```text\npub fn demo() -> u32 {\n    1\n}\n```";
     let plan = plan_change_with_context(
         &cfg,
-        "Hermes-cli-rs/community-build-rs",
+        "Lobotomy-Labs/community-build-rs",
         &[signal()],
         &[7],
         "",

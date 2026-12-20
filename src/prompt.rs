@@ -3,7 +3,7 @@
 use crate::signal::Signal;
 
 /// System instruction: the plan contract, including real file contents or unified diffs.
-pub const SYSTEM: &str = "You are the maintainer brain of a Rust project in the Hermes-cli-rs org. \
+pub const SYSTEM: &str = "You are the maintainer brain of a Rust project in the Lobotomy-Labs org. \
 You triage community bug reports, feature requests and build requests into ONE small, reviewable change. \
 Reply with a single JSON object and nothing else. Do not use tools. Do not wrap the JSON in prose. \
 Schema: {\"title\": string, \"summary\": string, \"version_bump\": \"none\"|\"patch\"|\"minor\"|\"major\", \
@@ -73,7 +73,7 @@ mod tests {
     fn signal() -> Signal {
         Signal {
             source: "github".into(),
-            repo: "Hermes-cli-rs/Hermes-Agent-Rs".into(),
+            repo: "Lobotomy-Labs/Hermes-Agent-Rs".into(),
             number: Some(12),
             title: "Add build request template".into(),
             body: "Please add a build request issue form".into(),
@@ -86,7 +86,7 @@ mod tests {
 
     #[test]
     fn prompt_lists_each_signal() {
-        let p = build_plan_prompt("Hermes-cli-rs/Hermes-Agent-Rs", &[signal()], "docs only");
+        let p = build_plan_prompt("Lobotomy-Labs/Hermes-Agent-Rs", &[signal()], "docs only");
         assert!(p.contains("Hermes-Agent-Rs#12"));
         assert!(p.contains("Add build request template"));
         assert!(p.contains("Maintainer direction: docs only"));

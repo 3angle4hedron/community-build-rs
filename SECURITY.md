@@ -1,6 +1,6 @@
 # Security
 
-- **Report privately.** Use GitHub's [private vulnerability reporting](https://github.com/Hermes-cli-rs/community-build-rs/security/advisories/new)
+- **Report privately.** Use GitHub's [private vulnerability reporting](https://github.com/Lobotomy-Labs/community-build-rs/security/advisories/new)
   (Security tab → Report a vulnerability). Do not open a public issue for a vulnerability.
 - **Scope.** The updater builds from untrusted-in-principle community input, so these are the
   security-relevant boundaries:
@@ -17,4 +17,4 @@
   - no shell is used: `git` and `gh` are invoked with fixed argv arrays.
 - **CI supply chain.** Workflows use pinned major versions of `actions/*`, `permissions:
   contents: read` by default, and `cargo audit` runs on dependency changes and weekly.
-- **Report a problem** at https://github.com/Hermes-cli-rs/community-build-rs/issues (non-security).
+- **Report a problem** at https://github.com/Lobotomy-Labs/community-build-rs/issues (non-security).

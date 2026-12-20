@@ -1,6 +1,6 @@
 # Contributing
 
-**Built by community, for community.** Every Hermes-cli-rs part is open: issues, bug reports,
+**Built by community, for community.** Every Lobotomy-Labs part is open: issues, bug reports,
 feature requests, build requests, docs and code from anyone are welcome. You do not need write
 access to the repo — the path is always fork → branch → pull request.
 
@@ -10,7 +10,7 @@ access to the repo — the path is always fork → branch → pull request.
 # 1. fork on GitHub (button on the repo page), then clone your fork
 git clone git@github.com:<you>/community-build-rs.git
 cd community-build-rs
-git remote add upstream https://github.com/Hermes-cli-rs/community-build-rs.git
+git remote add upstream https://github.com/Lobotomy-Labs/community-build-rs.git
 
 # 2. branch off main — short-lived, named per the type of change
 git switch -c feat/my-change
@@ -20,7 +20,7 @@ git commit -s -m "feat(cli): add a --limit flag to scan"
 
 # 4. push your branch to your fork and open the pull request
 git push -u origin feat/my-change
-gh pr create --repo Hermes-cli-rs/community-build-rs --base main --fill
+gh pr create --repo Lobotomy-Labs/community-build-rs --base main --fill
 ```
 
 A maintainer reviews, CI must be green, then the PR is squash-merged to `main`. A release is

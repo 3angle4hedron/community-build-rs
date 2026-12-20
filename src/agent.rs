@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 /// Labels an issue must carry to be picked up by the agent loop.
 pub const REQUIRED_LABELS: [&str; 3] = ["bug", "errfix", "auto-fix"];
 /// Default repository when no `--repo` / `COMMUNITY_BUILD_REPOS` is configured.
-pub const DEFAULT_REPO: &str = "Hermes-cli-rs/community-build-rs";
+pub const DEFAULT_REPO: &str = "Lobotomy-Labs/community-build-rs";
 
 /// Why a pass stopped.
 #[derive(Debug, Clone, PartialEq, Eq)]

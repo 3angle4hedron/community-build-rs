@@ -10,7 +10,7 @@
   of retries or CI is red.
 - `hermes` delegation fallback (`hermes -z`, default profile) when the master brain returns
   note-only plans.
-- Timer service covers the public Hermes-cli-rs repo list.
+- Timer service covers the public Lobotomy-Labs repo list.
 - End-to-end mock-diff test: apply → branch → tests → PR body → merge → release.
 - Release sections credit the people behind the change: the `### Thanks` block names the issue
   reporter, the PR / community-fork owner and every commit author in the merged PR;
@@ -30,7 +30,7 @@ next-version release.
   `release.yml` publishes the artifacts.
 - Dry-run by default, path/branch validation, no secrets in outputs, `--workdir` refuses dirty trees.
 - Slash `/community` + `hermes community`, skill `engineering/community-build`.
-- Install: `curl -fsSL https://raw.githubusercontent.com/Hermes-cli-rs/community-build-rs/main/install.sh | sh`
+- Install: `curl -fsSL https://raw.githubusercontent.com/Lobotomy-Labs/community-build-rs/main/install.sh | sh`
 
 ## v0.2.1 — 2026-12-19
 

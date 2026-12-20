@@ -30,20 +30,20 @@ flowchart TD
 
 ```sh
 # 1. signals
-community-build scan --repo Hermes-cli-rs/Hermes-Agent-Rs --json
-community-build scan --repo Hermes-cli-rs/Hermes-Agent-Rs --local-only   # errfix reports only
+community-build scan --repo Lobotomy-Labs/Hermes-Agent-Rs --json
+community-build scan --repo Lobotomy-Labs/Hermes-Agent-Rs --local-only   # errfix reports only
 
 # 2. plan (master brain; saved under ~/.local/share/community-build/plans/)
-community-build plan --repo Hermes-cli-rs/Hermes-Agent-Rs --from-issues 12,34
-community-build plan --repo Hermes-cli-rs/Hermes-Agent-Rs --note "docs only, no code"
+community-build plan --repo Lobotomy-Labs/Hermes-Agent-Rs --from-issues 12,34
+community-build plan --repo Lobotomy-Labs/Hermes-Agent-Rs --note "docs only, no code"
 
 # 3. build: dry-run, then apply
 community-build build --plan <plan-id> --dry-run --json
 community-build build --plan <plan-id> --workdir ~/projects/hermes-mobile --apply
 
 # 4. release: dry-run, then apply
-community-build release --repo Hermes-cli-rs/Hermes-Agent-Rs --bump patch
-community-build release --repo Hermes-cli-rs/Hermes-Agent-Rs --bump patch --apply
+community-build release --repo Lobotomy-Labs/Hermes-Agent-Rs --bump patch
+community-build release --repo Lobotomy-Labs/Hermes-Agent-Rs --bump patch --apply
 ```
 
 ## Configuration

@@ -3,7 +3,7 @@ version: 0.2.0
 description: "Community release loop: scan issues, feature and build requests, plan with the master brain, build a gated PR and release the next version."
 author: community-build-rs contributors
 license: MIT OR Apache-2.0
-homepage: https://github.com/Hermes-cli-rs/community-build-rs
+homepage: https://github.com/Lobotomy-Labs/community-build-rs
 manifest_version: 2
 kind: standalone
 requires_hermes: ">=0.21.0"

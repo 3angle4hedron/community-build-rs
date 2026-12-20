@@ -2,12 +2,12 @@
 
 # community-build-rs
 
-**Community release loop for the Hermes stack — issues, feature and build requests become a master-brain plan, a branch, a gated PR and the next version.**
+**Community release loop for the Lobotomy stack — issues, feature and build requests become a master-brain plan, a branch, a gated PR and the next version.**
 
 [![Rust](https://img.shields.io/badge/rust-1.85%2B-orange?style=flat-square&logo=rust&logoColor=white)](https://www.rust-lang.org)
-[![CI](https://img.shields.io/github/actions/workflow/status/Hermes-cli-rs/community-build-rs/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/Hermes-cli-rs/community-build-rs/actions/workflows/ci.yml)
+[![CI](https://img.shields.io/github/actions/workflow/status/Lobotomy-Labs/community-build-rs/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/Lobotomy-Labs/community-build-rs/actions/workflows/ci.yml)
 [![license](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue?style=flat-square)](#license)
-[![version](https://img.shields.io/badge/version-0.2.0-informational?style=flat-square)](https://github.com/Hermes-cli-rs/community-build-rs/releases/latest)
+[![version](https://img.shields.io/badge/version-0.2.0-informational?style=flat-square)](https://github.com/Lobotomy-Labs/community-build-rs/releases/latest)
 
 </div>
 
@@ -17,7 +17,7 @@
 
 **What:** a Rust CLI and library (`community-build`) that runs the community release loop:
 
-1. **scan** — collect open GitHub issues from Hermes-cli-rs repos (`gh issue list`) plus open local
+1. **scan** — collect open GitHub issues from Lobotomy-Labs repos (`gh issue list`) plus open local
    `errfix` error reports into one signal list.
 2. **plan** — send the selected signals plus a **context pack** (tracked file list, recent git
    log, and the real file contents at `HEAD` of files the issue mentions) to the **master brain**
@@ -54,7 +54,7 @@ waits for CI, squash-merges on green, then tags and releases. Dry-run by default
 **Depends on:** the local `hermes` gateway API on `127.0.0.1:8642` (master brain), `gh`, `git`,
 `cargo`; optional `errfix` report store at `~/.local/share/errfix/reports.json`.
 
-**Used by:** maintainers and contributors of every Hermes-cli-rs repo; the Hermes stack
+**Used by:** maintainers and contributors of every Lobotomy-Labs repo; the Lobotomy stack
 (`stack.json` part, `install_order` 28).
 
 ## Install
@@ -64,17 +64,17 @@ waits for CI, squash-merges on green, then tags and releases. Dry-run by default
 sh install.sh
 
 # or fetch the release binary + skill
-curl -fsSL https://raw.githubusercontent.com/Hermes-cli-rs/community-build-rs/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/Lobotomy-Labs/community-build-rs/main/install.sh | sh
 ```
 
 ## Usage
 
 ```sh
 # what is the community asking for?
-community-build scan --repo Hermes-cli-rs/Hermes-Agent-Rs --json
+community-build scan --repo Lobotomy-Labs/Hermes-Agent-Rs --json
 
 # turn issues 12 and 34 into a plan (saved under ~/.local/share/community-build/plans/)
-community-build plan --repo Hermes-cli-rs/Hermes-Agent-Rs --from-issues 12,34
+community-build plan --repo Lobotomy-Labs/Hermes-Agent-Rs --from-issues 12,34
 
 # see what building that plan would do (no writes)
 community-build build --plan <plan-id> --dry-run --json
@@ -83,19 +83,19 @@ community-build build --plan <plan-id> --dry-run --json
 community-build build --plan <plan-id> --apply
 
 # next version: dry-run first, then apply
-community-build release --repo Hermes-cli-rs/errfix-rs --bump patch
-community-build release --repo Hermes-cli-rs/errfix-rs --bump patch --apply
+community-build release --repo Lobotomy-Labs/errfix-rs --bump patch
+community-build release --repo Lobotomy-Labs/errfix-rs --bump patch --apply
 
 # credit the people behind a community fork in the changelog section (repeatable)
-community-build release --repo Hermes-cli-rs/errfix-rs --bump patch \
+community-build release --repo Lobotomy-Labs/errfix-rs --bump patch \
   --note "fix: crash on an empty config" --credit forker --credit coauthor --apply
 
 community-build status
 
 # autonomous loop: dry-run first, then apply (one pass), or watch until the kill switch
-community-build agent --repo Hermes-cli-rs/community-build-rs --json
-community-build agent --repo Hermes-cli-rs/community-build-rs --apply --json
-community-build agent --repo Hermes-cli-rs/community-build-rs --apply --watch --interval 300
+community-build agent --repo Lobotomy-Labs/community-build-rs --json
+community-build agent --repo Lobotomy-Labs/community-build-rs --apply --json
+community-build agent --repo Lobotomy-Labs/community-build-rs --apply --watch --interval 300
 community-build install-systemd --enable
 ```
 
@@ -149,7 +149,7 @@ community-build-rs/
 ├── deploy/         community-build-agent.service + .timer (systemd user units)
 ├── .github/        workflows (ci, release, audit, community), issue + PR templates
 ├── install.sh      build or fetch binary, install skill + plugin
-├── stack-part.json self-description for hermes-stack
+├── stack-part.json self-description for lobotomy-stack
 └── CHANGELOG.md  RELEASE_NOTES.md  CONTRIBUTING.md  SECURITY.md  CODE_OF_CONDUCT.md
 ```
 
@@ -167,7 +167,7 @@ community-build-rs/
 MIT OR Apache-2.0. See [LICENSE](LICENSE), [LICENSE-MIT](LICENSE-MIT), [LICENSE-APACHE](LICENSE-APACHE).
 
 <!-- STACK:AUTO:START stack -->
-<!-- generated by hermes-stack stack-sync; edit stack.json / POSITIONING.md / HOW-IT-WORKS.md there, then run: stack-sync apply -->
+<!-- generated by lobotomy-stack stack-sync; edit stack.json / POSITIONING.md / HOW-IT-WORKS.md there, then run: stack-sync apply -->
 ### Why this stack is better
 
 Everything is Rust: one binary per job, egui for GUIs, no Python/Node runtimes in the stack logic and shell only glues Rust binaries. Every part stays its own repo and visible folder under one stack repo, bound by a machine-readable manifest; `stack-sync` keeps the paradigm, parts and system map live across all parts. Local models abstain until trained and verified, contracts use fixed argv and token-gated HTTP, and every claim is measured and fact-checked against code or real output — no fake consensus, no invented numbers.
@@ -176,22 +176,22 @@ Everything is Rust: one binary per job, egui for GUIs, no Python/Node runtimes i
 
 | Part | Role |
 |---|---|
-| [hermes-powerkit](https://github.com/Hermes-cli-rs/hermes-powerkit) | setup and control plane |
-| [littlebit-hermes-rs](https://github.com/Hermes-cli-rs/littlebit-hermes-rs) | local skill runtime and tiny models |
-| [lobby-multiplayer-rs](https://github.com/Hermes-cli-rs/lobby-multiplayer-rs) | multi-agent build board and group council |
-| [free-council-rs](https://github.com/Hermes-cli-rs/free-council-rs) | free LLM tracker, key page and councils |
-| [lobby-hub-rs](https://github.com/Hermes-cli-rs/lobby-hub-rs) | group-question HTTP hub |
-| [hermes-tui-rs](https://github.com/Hermes-cli-rs/hermes-tui-rs) | terminal front-end |
-| [researcher-loop-rs](https://github.com/Hermes-cli-rs/researcher-loop-rs) | free research worker feeding LittleBit |
-| [audit-agent-rs](https://github.com/Hermes-cli-rs/audit-agent-rs) | repo and stack audit CLI |
-| [powerkit-android](https://github.com/Hermes-cli-rs/powerkit-android) | one-click hub and Android app |
-| [bot-avatars-rs](https://github.com/Hermes-cli-rs/bot-avatars-rs) | procedural + realistic-anime avatar generator |
-| [platform-dev-rs](https://github.com/Hermes-cli-rs/platform-dev-rs) | multi-platform dev, emulation and phone CLI + skills + plugin |
-| [config-ref-rs](https://github.com/Hermes-cli-rs/config-ref-rs) | agent CLI (Claude Code) config interop and inspector |
-| [license-guard-rs](https://github.com/Hermes-cli-rs/license-guard-rs) | licence policy check and licence-writing CLI + skill |
-| [host-exec-rs](https://github.com/Hermes-cli-rs/host-exec-rs) | token-gated loopback host-command bridge |
-| [agent-cli-rs](https://github.com/Hermes-cli-rs/agent-cli-rs) | clean-room agentic coding CLI |
-| [imgrid-rs](https://github.com/Hermes-cli-rs/imgrid-rs) | image-grid cut/pack and text-to-PNG token savings CLI + skill |
+| [hermes-powerkit](https://github.com/Lobotomy-Labs/hermes-powerkit) | setup and control plane |
+| [littlebit-hermes-rs](https://github.com/Lobotomy-Labs/littlebit-hermes-rs) | local skill runtime and tiny models |
+| [lobby-multiplayer-rs](https://github.com/Lobotomy-Labs/lobby-multiplayer-rs) | multi-agent build board and group council |
+| [free-council-rs](https://github.com/Lobotomy-Labs/free-council-rs) | free LLM tracker, key page and councils |
+| [lobby-hub-rs](https://github.com/Lobotomy-Labs/lobby-hub-rs) | group-question HTTP hub |
+| [hermes-tui-rs](https://github.com/Lobotomy-Labs/hermes-tui-rs) | terminal front-end |
+| [researcher-loop-rs](https://github.com/Lobotomy-Labs/researcher-loop-rs) | free research worker feeding LittleBit |
+| [audit-agent-rs](https://github.com/Lobotomy-Labs/audit-agent-rs) | repo and stack audit CLI |
+| [powerkit-android](https://github.com/Lobotomy-Labs/powerkit-android) | one-click hub and Android app |
+| [bot-avatars-rs](https://github.com/Lobotomy-Labs/bot-avatars-rs) | procedural + realistic-anime avatar generator |
+| [platform-dev-rs](https://github.com/Lobotomy-Labs/platform-dev-rs) | multi-platform dev, emulation and phone CLI + skills + plugin |
+| [config-ref-rs](https://github.com/Lobotomy-Labs/config-ref-rs) | agent CLI (Claude Code) config interop and inspector |
+| [license-guard-rs](https://github.com/Lobotomy-Labs/license-guard-rs) | licence policy check and licence-writing CLI + skill |
+| [host-exec-rs](https://github.com/Lobotomy-Labs/host-exec-rs) | token-gated loopback host-command bridge |
+| [agent-cli-rs](https://github.com/Lobotomy-Labs/agent-cli-rs) | clean-room agentic coding CLI |
+| [imgrid-rs](https://github.com/Lobotomy-Labs/imgrid-rs) | image-grid cut/pack and text-to-PNG token savings CLI + skill |
 | triad-forge-rs | self-authorized security testing (web DAST, SAST sinks, LLM probes, AI-defense adversary) + SARIF and fix queue |
 | secure-tree-rs | repo inventory, git-bundle backup, restore proof, encrypted single-repo snapshot and GitHub hardening CLI + skill |
 | ciphersphere-rs | encrypted messaging core: identities, sealed envelopes, encrypted group state, local blind relay |
@@ -201,20 +201,20 @@ Everything is Rust: one binary per job, egui for GUIs, no Python/Node runtimes i
 | announce-rs | release announcer for X and LinkedIn |
 | oldpy-rs | parity smoke test |
 | hermes-port-rs | port a machine's prior AI setup into Hermes — scan, plan, safe apply, Rust rebuild plans |
-| [artbridge-rs](https://github.com/Hermes-cli-rs/artbridge-rs) | bridge and control client for 19 installed design apps |
-| [token-spend-rs](https://github.com/Hermes-cli-rs/token-spend-rs) | token cost and spend analysis |
-| [errfix-rs](https://github.com/Hermes-cli-rs/errfix-rs) | report errors and fix them |
-| [community-build-rs](https://github.com/Hermes-cli-rs/community-build-rs) | community release loop: issues and build requests -> master brain plan -> PR -> release |
-| [lane-router-rs](https://github.com/Hermes-cli-rs/lane-router-rs) | lane router: work category -> model chain, reasoning effort, fallback and picker |
-| [dag-run-rs](https://github.com/Hermes-cli-rs/dag-run-rs) | DAG node runs: goal -> graph of nodes, parallel ready nodes, write-scope isolation, repair and verify |
-| [skill-router-rs](https://github.com/Hermes-cli-rs/skill-router-rs) | skill router: index the shared skill library and route a task to the expert skills that fit |
-| [hermes-parity-rs](https://github.com/Hermes-cli-rs/hermes-parity-rs) | parity agent group: capability snapshot, parity matrix across every Hermes version, per-version builder agents, check/build/release, timer |
-| [hermes-backup-rs](https://github.com/Hermes-cli-rs/hermes-backup-rs) | profile backup, verify and restore |
-| [skill-review-rs](https://github.com/Hermes-cli-rs/skill-review-rs) | skill revision review, approve, rollback, protect |
-| [gateway-trust-rs](https://github.com/Hermes-cli-rs/gateway-trust-rs) | gateway TLS pinning and credential hygiene audit |
-| [context-meter-rs](https://github.com/Hermes-cli-rs/context-meter-rs) | chat context usage estimate and compaction planner |
+| [artbridge-rs](https://github.com/Lobotomy-Labs/artbridge-rs) | bridge and control client for 19 installed design apps |
+| [token-spend-rs](https://github.com/Lobotomy-Labs/token-spend-rs) | token cost and spend analysis |
+| [errfix-rs](https://github.com/Lobotomy-Labs/errfix-rs) | report errors and fix them |
+| [community-build-rs](https://github.com/Lobotomy-Labs/community-build-rs) | community release loop: issues and build requests -> master brain plan -> PR -> release |
+| [lane-router-rs](https://github.com/Lobotomy-Labs/lane-router-rs) | lane router: work category -> model chain, reasoning effort, fallback and picker |
+| [dag-run-rs](https://github.com/Lobotomy-Labs/dag-run-rs) | DAG node runs: goal -> graph of nodes, parallel ready nodes, write-scope isolation, repair and verify |
+| [skill-router-rs](https://github.com/Lobotomy-Labs/skill-router-rs) | skill router: index the shared skill library and route a task to the expert skills that fit |
+| [hermes-parity-rs](https://github.com/Lobotomy-Labs/hermes-parity-rs) | parity agent group: capability snapshot, parity matrix across every Hermes version, per-version builder agents, check/build/release, timer |
+| [hermes-backup-rs](https://github.com/Lobotomy-Labs/hermes-backup-rs) | profile backup, verify and restore |
+| [skill-review-rs](https://github.com/Lobotomy-Labs/skill-review-rs) | skill revision review, approve, rollback, protect |
+| [gateway-trust-rs](https://github.com/Lobotomy-Labs/gateway-trust-rs) | gateway TLS pinning and credential hygiene audit |
+| [context-meter-rs](https://github.com/Lobotomy-Labs/context-meter-rs) | chat context usage estimate and compaction planner |
 
-- **How it works together:** [HOW-IT-WORKS.md](https://github.com/Hermes-cli-rs/hermes-stack/blob/main/HOW-IT-WORKS.md)
-- **Stack manifest:** [stack.json](https://github.com/Hermes-cli-rs/hermes-stack/blob/main/stack.json) · stack version `0.5.0` · this part `community-build-rs` (commit record lives in stack.json, not here: a part README citing its own commit hash can never be committed in sync)
-- **Self-description:** `stack-part.json` · **Canonical excerpt:** [POSITIONING.md](https://github.com/Hermes-cli-rs/hermes-stack/blob/main/POSITIONING.md)
+- **How it works together:** [HOW-IT-WORKS.md](https://github.com/Lobotomy-Labs/lobotomy-stack/blob/main/HOW-IT-WORKS.md)
+- **Stack manifest:** [stack.json](https://github.com/Lobotomy-Labs/lobotomy-stack/blob/main/stack.json) · stack version `0.5.0` · this part `community-build-rs` (commit record lives in stack.json, not here: a part README citing its own commit hash can never be committed in sync)
+- **Self-description:** `stack-part.json` · **Canonical excerpt:** [POSITIONING.md](https://github.com/Lobotomy-Labs/lobotomy-stack/blob/main/POSITIONING.md)
 <!-- STACK:AUTO:END stack -->

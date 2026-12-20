@@ -103,7 +103,7 @@ enum Cmd {
     },
     /// Autonomous loop: labelled issues -> master brain plan -> fix -> gates -> PR -> CI -> merge -> release
     Agent {
-        /// Repo as OWNER/NAME (repeatable; default $COMMUNITY_BUILD_REPOS or Hermes-cli-rs/community-build-rs)
+        /// Repo as OWNER/NAME (repeatable; default $COMMUNITY_BUILD_REPOS or Lobotomy-Labs/community-build-rs)
         #[arg(long)]
         repo: Vec<String>,
         /// Local checkout (single-repo runs; default ~/projects/<repo-name>)

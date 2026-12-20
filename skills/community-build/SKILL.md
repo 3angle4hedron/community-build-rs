@@ -26,12 +26,12 @@ branch -> gates -> PR -> next-version release.
 ## Commands
 
 ```sh
-community-build scan --repo Hermes-cli-rs/<repo> --json
-community-build plan --repo Hermes-cli-rs/<repo> --from-issues 12,34
+community-build scan --repo Lobotomy-Labs/<repo> --json
+community-build plan --repo Lobotomy-Labs/<repo> --from-issues 12,34
 community-build build --plan <id> --dry-run --json
 community-build build --plan <id> --workdir <checkout> --apply
-community-build release --repo Hermes-cli-rs/<repo> --bump patch      # dry-run
-community-build release --repo Hermes-cli-rs/<repo> --bump patch --apply
+community-build release --repo Lobotomy-Labs/<repo> --bump patch      # dry-run
+community-build release --repo Lobotomy-Labs/<repo> --bump patch --apply
 community-build agent [--repo R ...] [--workdir DIR] [--apply] [--json]   # auto-fix labelled issues
 community-build install-systemd --enable                              # 15-min user timer
 community-build status --json
@@ -69,7 +69,7 @@ community-build status --json
   pass. Failures comment on the issue; exhausted/red-CI issues get the `needs-human` label.
   `COMMUNITY_BUILD_KILL=1` or `~/.local/share/community-build/KILL` stops a pass (exit 0).
 - **Timer.** `install-systemd --enable` installs a 15-minute user timer whose service sets
-  `COMMUNITY_BUILD_REPOS` to the public Hermes-cli-rs repo list and runs `agent --apply`.
+  `COMMUNITY_BUILD_REPOS` to the public Lobotomy-Labs repo list and runs `agent --apply`.
 - **The plan is only as good as the issue text.** Issues opened from the error reporter carry a
   signature hash + sanitised log excerpt; quote them at the master brain verbatim so the plan targets
   the real stack frame instead of generic advice.

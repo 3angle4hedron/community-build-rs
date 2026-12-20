@@ -584,7 +584,7 @@ mod tests {
             "changes": [{"path": ".github/ISSUE_TEMPLATE/build_request.yml", "action": "create", "content": "name: Build request\\n"}]
         });
         let p =
-            Plan::from_value(&v, "Hermes-cli-rs/Hermes-Agent-Rs", &[12], "hermes-agent").unwrap();
+            Plan::from_value(&v, "Lobotomy-Labs/Hermes-Agent-Rs", &[12], "hermes-agent").unwrap();
         assert!(p.branch.starts_with("feat/community-12-"), "{}", p.branch);
         assert_eq!(p.writable_changes().len(), 1);
         assert!(p.id.starts_with("p-hermes-agent-rs-12-"));

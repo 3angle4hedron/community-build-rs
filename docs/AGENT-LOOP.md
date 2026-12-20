@@ -74,21 +74,21 @@ The prompt requires a structured JSON plan with **real edits**:
 
 ```sh
 # dry-run by default: scans, asks the master brain for a plan, prints what would happen
-community-build agent --repo Hermes-cli-rs/community-build-rs --json
+community-build agent --repo Lobotomy-Labs/community-build-rs --json
 
 # one full pass for real: branch -> fix -> gates -> PR -> wait CI -> merge -> tag + release
-community-build agent --repo Hermes-cli-rs/community-build-rs --apply --json
-community-build agent --repo Hermes-cli-rs/community-build-rs --apply --once
+community-build agent --repo Lobotomy-Labs/community-build-rs --apply --json
+community-build agent --repo Lobotomy-Labs/community-build-rs --apply --once
 
 # keep running every 5 minutes until the kill switch trips
-community-build agent --repo Hermes-cli-rs/community-build-rs --apply --watch --interval 300
+community-build agent --repo Lobotomy-Labs/community-build-rs --apply --watch --interval 300
 
 # install the systemd user service + timer (one pass every 15 minutes)
 community-build install-systemd --enable
 ```
 
 Flags: `--repo OWNER/NAME` (repeatable; default `COMMUNITY_BUILD_REPOS` or
-`Hermes-cli-rs/community-build-rs`), `--workdir DIR`, `--apply`, `--once`, `--watch`,
+`Lobotomy-Labs/community-build-rs`), `--workdir DIR`, `--apply`, `--once`, `--watch`,
 `--interval SECS` (default 30; also CI poll interval, capped at 30), `--ci-timeout SECS` (default
 900; CI and release wait), `--note TEXT`, `--delegate auto|claude|codex|local`, `--json`.
 
@@ -135,7 +135,7 @@ the issue instead.
 ## systemd user units
 
 `deploy/community-build-agent.service` (Type=oneshot, `community-build agent --apply` over the
-public Hermes-cli-rs repo list in `COMMUNITY_BUILD_REPOS`) and
+public Lobotomy-Labs repo list in `COMMUNITY_BUILD_REPOS`) and
 `deploy/community-build-agent.timer` (`OnBootSec=5min`, `OnUnitActiveSec=15min`) are installed by:
 
 ```sh
