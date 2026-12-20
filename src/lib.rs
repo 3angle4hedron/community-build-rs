@@ -11,6 +11,8 @@ pub mod gate;
 pub mod gh;
 pub mod plan;
 pub mod prompt;
+pub mod rattle_integration;
+pub mod rattle_wire;
 pub mod release;
 pub mod signal;
 pub mod state;

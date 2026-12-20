@@ -1,0 +1,871 @@
+// Rattle build of the community-build plan-gate decision core. Same v1 wire format
+// (../../WIRE.md) and the same decisions as the pure-Rust twin in ../../src/rattle_wire.rs:
+// given one plan's gate fields (title, branch, version bump, commit message, changes,
+// test commands) and an apply flag, both answer REFUSE <code> or OK <mode> <writable>
+// <notes> <subject> <branch>, agree on every vector in vectors/community-build-v1.jsonl and
+// on a randomized differential sweep. Rust dialect; this build is `--unproved` and carries
+// no functional-correctness theorem (no contracts yet).
+//
+// Pure slice: plan validation (branch, path, patch targets, size/commit/test-command gates),
+// action normalization, writable-vs-note change classification, build eligibility
+// (dry-run vs apply vs no_writable refusal) and the derived Conventional Commit subject.
+// No I/O beyond stdin/stdout, no git, no GitHub; the Rust side does the plumbing.
+
+#![dialect(Rust)]
+
+use std::io::{self, Read, Write};
+use std::process::ExitCode;
+
+const MAX_INPUT: usize = 1 << 20;
+
+const BRANCH_PREFIXES: [&str; 9] = [
+    "feat/", "fix/", "docs/", "chore/", "refactor/", "test/", "perf/", "ci/", "build/",
+];
+
+const CONV_TYPES: [&str; 10] =
+    ["feat", "fix", "docs", "chore", "refactor", "test", "perf", "build", "ci", "revert"];
+
+// ---------------------------------------------------------------- character helpers
+
+fn ascii_alnum(c: char) -> bool {
+    let n = c as u32;
+    (n >= 48 && n <= 57) || (n >= 65 && n <= 90) || (n >= 97 && n <= 122)
+}
+
+fn ascii_digit(c: char) -> bool {
+    let n = c as u32;
+    n >= 48 && n <= 57
+}
+
+fn hex_digit(c: char) -> bool {
+    let n = c as u32;
+    (n >= 48 && n <= 57) || (n >= 65 && n <= 70) || (n >= 97 && n <= 102)
+}
+
+// Unicode White_Space, the set Rust's str::split_whitespace and str::trim use.
+fn is_ws(c: char) -> bool {
+    let n = c as u32;
+    (n >= 9 && n <= 13)
+        || n == 32
+        || n == 133
+        || n == 160
+        || n == 5760
+        || (n >= 8192 && n <= 8202)
+        || n == 8232
+        || n == 8233
+        || n == 8239
+        || n == 8287
+        || n == 12288
+}
+
+fn chars_of(s: &str) -> Vec<char> {
+    let mut v: Vec<char> = Vec::new();
+    for c in s.chars() {
+        v.push(c);
+    }
+    v
+}
+
+fn chars_to_string(v: &Vec<char>, from: usize, to: usize) -> String {
+    let mut out = String::new();
+    let mut i = from;
+    while i < to && i < v.len() {
+        out.push(v[i]);
+        i += 1;
+    }
+    out
+}
+
+fn copy_str(s: &str) -> String {
+    let v = chars_of(s);
+    chars_to_string(&v, 0, v.len())
+}
+
+fn str_eq(s: &str, t: &str) -> bool {
+    if s.len() != t.len() {
+        return false;
+    }
+    let a = chars_of(s);
+    let b = chars_of(t);
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut i = 0;
+    while i < a.len() {
+        if a[i] != b[i] {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+fn trim_str(s: &str) -> String {
+    let v = chars_of(s);
+    let mut start = 0usize;
+    let mut end = v.len();
+    while start < end && is_ws(v[start]) {
+        start += 1;
+    }
+    while end > start && is_ws(v[end - 1]) {
+        end -= 1;
+    }
+    chars_to_string(&v, start, end)
+}
+
+fn trim_end_bang(s: &str) -> String {
+    let v = chars_of(s);
+    let mut end = v.len();
+    while end > 0 && v[end - 1] == '!' {
+        end -= 1;
+    }
+    chars_to_string(&v, 0, end)
+}
+
+fn trim_quotes(s: &str) -> String {
+    let v = chars_of(s);
+    let mut start = 0usize;
+    let mut end = v.len();
+    while start < end && v[start] == '"' {
+        start += 1;
+    }
+    while end > start && v[end - 1] == '"' {
+        end -= 1;
+    }
+    chars_to_string(&v, start, end)
+}
+
+fn starts_with(s: &str, prefix: &str) -> bool {
+    s.starts_with(prefix)
+}
+
+fn contains(s: &str, needle: &str) -> bool {
+    s.contains(needle)
+}
+
+fn strip_prefix_owned(s: &str, prefix: &str) -> Option<String> {
+    if starts_with(s, prefix) {
+        let v = chars_of(s);
+        let n = chars_of(prefix).len();
+        Some(chars_to_string(&v, n, v.len()))
+    } else {
+        None
+    }
+}
+
+fn lower(s: &str) -> String {
+    let mut out = String::new();
+    for c in s.chars() {
+        out.push(c.to_ascii_lowercase());
+    }
+    out
+}
+
+/// Rust `str::lines`: split on LF, strip one CR before an LF, drop the final empty piece when the
+/// text ends in LF, and return an empty list for an empty string.
+fn lines_of(s: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let v = chars_of(s);
+    if v.len() == 0 {
+        return out;
+    }
+    let ends_nl = v[v.len() - 1] == '\n';
+    let mut start = 0usize;
+    let mut i = 0usize;
+    while i < v.len() {
+        if v[i] == '\n' {
+            let mut end = i;
+            if end > start && v[end - 1] == '\r' {
+                end -= 1;
+            }
+            out.push(chars_to_string(&v, start, end));
+            start = i + 1;
+        }
+        i += 1;
+    }
+    if !ends_nl {
+        out.push(chars_to_string(&v, start, v.len()));
+    }
+    out
+}
+
+/// Rust `str::split(sep)` keeping empty pieces, including a trailing empty piece.
+fn split_char(s: &str, sep: char) -> Vec<String> {
+    let v = chars_of(s);
+    let mut out: Vec<String> = Vec::new();
+    let mut start = 0usize;
+    let mut i = 0usize;
+    while i < v.len() {
+        if v[i] == sep {
+            out.push(chars_to_string(&v, start, i));
+            start = i + 1;
+        }
+        i += 1;
+    }
+    out.push(chars_to_string(&v, start, v.len()));
+    out
+}
+
+/// Rust `str::split_whitespace`.
+fn split_ws(s: &str) -> Vec<String> {
+    let v = chars_of(s);
+    let mut out: Vec<String> = Vec::new();
+    let mut start = 0usize;
+    let mut have = false;
+    let mut i = 0usize;
+    while i < v.len() {
+        if is_ws(v[i]) {
+            if have {
+                out.push(chars_to_string(&v, start, i));
+                have = false;
+            }
+        } else if !have {
+            start = i;
+            have = true;
+        }
+        i += 1;
+    }
+    if have {
+        out.push(chars_to_string(&v, start, v.len()));
+    }
+    out
+}
+
+fn dec_usize(mut n: usize) -> String {
+    if n == 0 {
+        return String::from("0");
+    }
+    let mut digits: Vec<u8> = Vec::new();
+    while n > 0 {
+        digits.push((48 + (n % 10)) as u8);
+        n = n / 10;
+    }
+    let mut out = String::new();
+    let mut i = digits.len();
+    while i > 0 {
+        i -= 1;
+        out.push(digits[i] as char);
+    }
+    out
+}
+
+// ---------------------------------------------------------------- wire decoding
+
+fn nibble(c: u8) -> Option<u8> {
+    if c >= b'0' && c <= b'9' {
+        Some(c - b'0')
+    } else if c >= b'a' && c <= b'f' {
+        Some(c - b'a' + 10)
+    } else {
+        None
+    }
+}
+
+fn unhex(s: &str) -> Result<String, &'static str> {
+    let b = s.as_bytes();
+    if b.len() % 2 != 0 {
+        return Err("bad_hex");
+    }
+    let mut out: Vec<u8> = Vec::new();
+    let mut i = 0;
+    while i < b.len() {
+        let hi = match nibble(b[i]) {
+            Some(v) => v,
+            None => return Err("bad_hex"),
+        };
+        let lo = match nibble(b[i + 1]) {
+            Some(v) => v,
+            None => return Err("bad_hex"),
+        };
+        out.push(hi << 4 | lo);
+        i += 2;
+    }
+    match String::from_utf8(out) {
+        Ok(t) => Ok(t),
+        Err(_) => Err("bad_utf8"),
+    }
+}
+
+fn hex_nibble(v: u64) -> char {
+    if v < 10 {
+        let n = 48 + v;
+        return n as u8 as char;
+    }
+    let n = 97 + (v - 10);
+    n as u8 as char
+}
+
+fn to_hex(s: &str) -> String {
+    let mut out = String::new();
+    for b in s.as_bytes().iter() {
+        let hi = (*b >> 4) & 0xf;
+        let lo = *b & 0xf;
+        out.push(hex_nibble(hi as u64));
+        out.push(hex_nibble(lo as u64));
+    }
+    out
+}
+
+struct ChangeReq {
+    path: String,
+    action: String,
+    content: String,
+    patch: String,
+}
+
+struct Request {
+    apply: bool,
+    title: String,
+    branch: String,
+    bump: String,
+    commit: String,
+    changes: Vec<ChangeReq>,
+    tests: Vec<String>,
+}
+
+struct Decision {
+    mode: String,
+    writable: usize,
+    notes: usize,
+    subject: String,
+    branch: String,
+}
+
+fn count_field(s: &str, max: usize, code: &'static str) -> Result<usize, &'static str> {
+    let b = s.as_bytes();
+    if b.len() == 0 || b.len() > 4 {
+        return Err(code);
+    }
+    let mut i = 0usize;
+    while i < b.len() {
+        if b[i] < 48 || b[i] > 57 {
+            return Err(code);
+        }
+        i += 1;
+    }
+    let mut n: usize = 0;
+    i = 0;
+    while i < b.len() {
+        n = n * 10 + (b[i] - 48) as usize;
+        i += 1;
+    }
+    if n > max {
+        return Err(code);
+    }
+    Ok(n)
+}
+
+fn line_at(lines: &Vec<String>, i: usize) -> String {
+    copy_str(&lines[i])
+}
+
+fn next_line(lines: &Vec<String>, idx: &mut usize) -> Result<String, &'static str> {
+    if *idx >= lines.len() {
+        return Err("short_body");
+    }
+    let s = line_at(lines, *idx);
+    *idx += 1;
+    Ok(s)
+}
+
+fn parse(input: &str) -> Result<Request, &'static str> {
+    let body = match input.strip_suffix('\n') {
+        Some(b) => b,
+        None => return Err("bad_header"),
+    };
+    let lines = split_char(body, '\n');
+    let mut idx = 0usize;
+    let head = next_line(&lines, &mut idx)?;
+    if !str_eq(&head, "CB1 PLAN") {
+        return Err("bad_header");
+    }
+    let apply_line = next_line(&lines, &mut idx)?;
+    let apply_s = match strip_prefix_owned(&apply_line, "APPLY ") {
+        Some(r) => r,
+        None => return Err("bad_apply"),
+    };
+    let apply = if str_eq(&apply_s, "0") {
+        false
+    } else if str_eq(&apply_s, "1") {
+        true
+    } else {
+        return Err("bad_apply");
+    };
+    let title_line = next_line(&lines, &mut idx)?;
+    let title_hex = match strip_prefix_owned(&title_line, "TITLE ") {
+        Some(r) => r,
+        None => return Err("bad_title"),
+    };
+    let title = unhex(&title_hex)?;
+    let branch_line = next_line(&lines, &mut idx)?;
+    let branch_hex = match strip_prefix_owned(&branch_line, "BRANCH ") {
+        Some(r) => r,
+        None => return Err("bad_branch"),
+    };
+    let branch = unhex(&branch_hex)?;
+    let bump_line = next_line(&lines, &mut idx)?;
+    let bump_hex = match strip_prefix_owned(&bump_line, "BUMP ") {
+        Some(r) => r,
+        None => return Err("bad_bump"),
+    };
+    let bump = unhex(&bump_hex)?;
+    let commit_line = next_line(&lines, &mut idx)?;
+    let commit_hex = match strip_prefix_owned(&commit_line, "COMMIT ") {
+        Some(r) => r,
+        None => return Err("bad_commit"),
+    };
+    let commit = unhex(&commit_hex)?;
+    let changes_line = next_line(&lines, &mut idx)?;
+    let changes_s = match strip_prefix_owned(&changes_line, "CHANGES ") {
+        Some(r) => r,
+        None => return Err("bad_changes"),
+    };
+    let n = count_field(&changes_s, 512, "bad_changes")?;
+    let mut changes: Vec<ChangeReq> = Vec::new();
+    let mut ci = 0usize;
+    while ci < n {
+        let path_line = next_line(&lines, &mut idx)?;
+        let path_hex = match strip_prefix_owned(&path_line, "PATH ") {
+            Some(r) => r,
+            None => return Err("bad_path"),
+        };
+        let path = unhex(&path_hex)?;
+        let action_line = next_line(&lines, &mut idx)?;
+        let action_hex = match strip_prefix_owned(&action_line, "ACTION ") {
+            Some(r) => r,
+            None => return Err("bad_action"),
+        };
+        let action = unhex(&action_hex)?;
+        let content_line = next_line(&lines, &mut idx)?;
+        let content_hex = match strip_prefix_owned(&content_line, "CONTENT ") {
+            Some(r) => r,
+            None => return Err("bad_content"),
+        };
+        let content = unhex(&content_hex)?;
+        let patch_line = next_line(&lines, &mut idx)?;
+        let patch_hex = match strip_prefix_owned(&patch_line, "PATCH ") {
+            Some(r) => r,
+            None => return Err("bad_patch"),
+        };
+        let patch = unhex(&patch_hex)?;
+        changes.push(ChangeReq { path, action, content, patch });
+        ci += 1;
+    }
+    let tests_line = next_line(&lines, &mut idx)?;
+    let tests_s = match strip_prefix_owned(&tests_line, "TESTS ") {
+        Some(r) => r,
+        None => return Err("bad_tests"),
+    };
+    let m = count_field(&tests_s, 256, "bad_tests")?;
+    let mut tests: Vec<String> = Vec::new();
+    let mut ti = 0usize;
+    while ti < m {
+        let test_line = next_line(&lines, &mut idx)?;
+        let test_hex = match strip_prefix_owned(&test_line, "TEST ") {
+            Some(r) => r,
+            None => return Err("bad_test"),
+        };
+        tests.push(unhex(&test_hex)?);
+        ti += 1;
+    }
+    if idx < lines.len() {
+        return Err("trailing_data");
+    }
+    Ok(Request { apply, title, branch, bump, commit, changes, tests })
+}
+
+// ---------------------------------------------------------------- pure decisions
+
+fn normalize_action(raw: &str, has_patch: bool, has_content: bool) -> String {
+    let a = lower(&trim_str(raw));
+    if a.len() == 0 {
+        if has_patch {
+            return String::from("patch");
+        }
+        if has_content {
+            return String::from("update");
+        }
+        return String::from("note");
+    }
+    if str_eq(&a, "modify")
+        || str_eq(&a, "change")
+        || str_eq(&a, "replace")
+        || str_eq(&a, "full")
+        || str_eq(&a, "rewrite")
+    {
+        return String::from("update");
+    }
+    if str_eq(&a, "new") || str_eq(&a, "add") {
+        return String::from("create");
+    }
+    if str_eq(&a, "diff") || str_eq(&a, "unified_diff") || str_eq(&a, "apply") {
+        return String::from("patch");
+    }
+    a
+}
+
+fn is_patch(patch: &str) -> bool {
+    trim_str(patch).len() > 0
+}
+
+fn change_is_writable(action: &str, content: &str, patch: &str) -> bool {
+    if str_eq(action, "note") {
+        return false;
+    }
+    if is_patch(patch) {
+        return true;
+    }
+    content.len() > 0
+        && (action.len() == 0
+            || str_eq(action, "create")
+            || str_eq(action, "update")
+            || str_eq(action, "modify"))
+}
+
+fn path_code(path: &str) -> Result<(), &'static str> {
+    if path.len() == 0 {
+        return Err("empty_path");
+    }
+    if starts_with(path, "/") || starts_with(path, "~") || contains(path, "\\") {
+        return Err("repo_relative");
+    }
+    let segs = split_char(path, '/');
+    let mut i = 0usize;
+    while i < segs.len() {
+        if str_eq(&segs[i], "..")
+            || str_eq(&segs[i], ".git")
+            || (str_eq(&segs[i], ".github") && contains(path, "secrets"))
+        {
+            return Err("forbidden_path");
+        }
+        i += 1;
+    }
+    i = 0;
+    while i < segs.len() {
+        if segs[i].len() == 0 {
+            return Err("empty_segment");
+        }
+        i += 1;
+    }
+    Ok(())
+}
+
+fn patch_code(patch: &str) -> Result<(), &'static str> {
+    let lines = lines_of(patch);
+    let mut targets = 0usize;
+    let mut i = 0usize;
+    while i < lines.len() {
+        let rest = match strip_prefix_owned(&lines[i], "+++ ") {
+            Some(r) => r,
+            None => {
+                i += 1;
+                continue;
+            }
+        };
+        let p1 = trim_str(&rest);
+        let p2 = trim_quotes(&p1);
+        if str_eq(&p2, "/dev/null") || p2.len() == 0 {
+            i += 1;
+            continue;
+        }
+        let p3 = match strip_prefix_owned(&p2, "b/") {
+            Some(r) => r,
+            None => copy_str(&p2),
+        };
+        path_code(&p3)?;
+        targets += 1;
+        i += 1;
+    }
+    if targets == 0 {
+        return Err("no_patch_target");
+    }
+    Ok(())
+}
+
+fn branch_prefix_ok(branch: &str) -> bool {
+    let mut i = 0usize;
+    while i < BRANCH_PREFIXES.len() {
+        if starts_with(branch, BRANCH_PREFIXES[i]) {
+            return true;
+        }
+        i += 1;
+    }
+    false
+}
+
+fn branch_chars_ok(branch: &str) -> bool {
+    if branch.len() > 90 {
+        return false;
+    }
+    let v = chars_of(branch);
+    let mut i = 0usize;
+    while i < v.len() {
+        let c = v[i];
+        if !(ascii_alnum(c) || c == '/' || c == '-' || c == '_' || c == '.') {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+fn is_conventional_title(line: &str) -> bool {
+    let v = chars_of(line);
+    let mut colon = v.len();
+    let mut i = 0usize;
+    while i < v.len() {
+        if v[i] == ':' {
+            colon = i;
+            break;
+        }
+        i += 1;
+    }
+    if colon == v.len() {
+        return false;
+    }
+    let head0 = chars_to_string(&v, 0, colon);
+    let summary = chars_to_string(&v, colon + 1, v.len());
+    if trim_str(&summary).len() == 0 {
+        return false;
+    }
+    let head = trim_end_bang(&trim_str(&head0));
+    let hv = chars_of(&head);
+    let mut paren = hv.len();
+    i = 0;
+    while i < hv.len() {
+        if hv[i] == '(' {
+            paren = i;
+            break;
+        }
+        i += 1;
+    }
+    let kind = chars_to_string(&hv, 0, paren);
+    i = 0;
+    while i < CONV_TYPES.len() {
+        if str_eq(&kind, CONV_TYPES[i]) {
+            return true;
+        }
+        i += 1;
+    }
+    false
+}
+
+fn validate_test_command(cmd: &str) -> Result<(), &'static str> {
+    let parts = split_ws(cmd);
+    if parts.len() == 0 || !str_eq(&parts[0], "cargo") {
+        return Err("bad_test_command");
+    }
+    let mut sub_ok = false;
+    if parts.len() >= 2 {
+        let sub = &parts[1];
+        if str_eq(sub, "fmt")
+            || str_eq(sub, "clippy")
+            || str_eq(sub, "test")
+            || str_eq(sub, "doc")
+            || str_eq(sub, "build")
+            || str_eq(sub, "check")
+        {
+            sub_ok = true;
+        }
+    }
+    if !sub_ok {
+        return Err("bad_test_command");
+    }
+    let mut i = 0usize;
+    while i < parts.len() {
+        let b = parts[i].as_bytes();
+        let mut j = 0usize;
+        while j < b.len() {
+            let c = b[j];
+            let ok = (c >= 48 && c <= 57)
+                || (c >= 65 && c <= 90)
+                || (c >= 97 && c <= 122)
+                || c == 45
+                || c == 95
+                || c == 46
+                || c == 61
+                || c == 47
+                || c == 44
+                || c == 58
+                || c == 43;
+            if !ok {
+                return Err("bad_test_command");
+            }
+            j += 1;
+        }
+        i += 1;
+    }
+    Ok(())
+}
+
+fn subject_for(req: &Request) -> String {
+    let ls = lines_of(&req.commit);
+    let mut first = String::new();
+    if ls.len() > 0 {
+        first = trim_str(&ls[0]);
+    }
+    if first.len() > 0 && is_conventional_title(&first) {
+        return first;
+    }
+    let bv = chars_of(&req.branch);
+    let mut slash = bv.len();
+    let mut i = 0usize;
+    while i < bv.len() {
+        if bv[i] == '/' {
+            slash = i;
+            break;
+        }
+        i += 1;
+    }
+    let kind = chars_to_string(&bv, 0, slash);
+    let mut needle = String::new();
+    needle.push_str(&kind);
+    needle.push('/');
+    let mut safe_kind = String::from("feat");
+    i = 0;
+    while i < BRANCH_PREFIXES.len() {
+        if str_eq(&needle, BRANCH_PREFIXES[i]) {
+            safe_kind = copy_str(&kind);
+        }
+        i += 1;
+    }
+    let tv = chars_of(&req.title);
+    let mut title_san = String::new();
+    let mut count = 0usize;
+    i = 0;
+    while i < tv.len() && count < 64 {
+        let c = tv[i];
+        if c == '\n' || c == '\r' {
+            title_san.push(' ');
+        } else {
+            title_san.push(c);
+        }
+        count += 1;
+        i += 1;
+    }
+    let mut out = String::new();
+    out.push_str(&safe_kind);
+    out.push_str("(community): ");
+    out.push_str(&title_san);
+    out
+}
+
+fn decide(req: &Request) -> Result<Decision, &'static str> {
+    if req.title.len() == 0 {
+        return Err("empty_title");
+    }
+    if !branch_prefix_ok(&req.branch) {
+        return Err("bad_branch_prefix");
+    }
+    if !branch_chars_ok(&req.branch) {
+        return Err("bad_branch_chars");
+    }
+    let mut actions: Vec<String> = Vec::new();
+    let mut i = 0usize;
+    while i < req.changes.len() {
+        actions.push(normalize_action(
+            &req.changes[i].action,
+            req.changes[i].patch.len() > 0,
+            req.changes[i].content.len() > 0,
+        ));
+        i += 1;
+    }
+    let mut writable = 0usize;
+    i = 0;
+    while i < req.changes.len() {
+        path_code(&req.changes[i].path)?;
+        if req.changes[i].content.len() > 400000 {
+            return Err("content_too_large");
+        }
+        if req.changes[i].patch.len() > 400000 {
+            return Err("patch_too_large");
+        }
+        if is_patch(&req.changes[i].patch) {
+            patch_code(&req.changes[i].patch)?;
+        }
+        if str_eq(&actions[i], "patch")
+            && !is_patch(&req.changes[i].patch)
+            && req.changes[i].content.len() == 0
+        {
+            return Err("patch_no_diff");
+        }
+        if change_is_writable(&actions[i], &req.changes[i].content, &req.changes[i].patch) {
+            writable += 1;
+        }
+        i += 1;
+    }
+    let bump_ok = req.bump.len() == 0
+        || str_eq(&req.bump, "none")
+        || str_eq(&req.bump, "patch")
+        || str_eq(&req.bump, "minor")
+        || str_eq(&req.bump, "major");
+    if !bump_ok {
+        return Err("bad_version_bump");
+    }
+    if chars_of(&req.commit).len() > 4000 {
+        return Err("commit_too_long");
+    }
+    i = 0;
+    while i < req.tests.len() {
+        validate_test_command(&req.tests[i])?;
+        i += 1;
+    }
+    if req.apply && writable == 0 {
+        return Err("no_writable");
+    }
+    let notes = req.changes.len() - writable;
+    let subject = subject_for(req);
+    let mode = if req.apply {
+        String::from("apply")
+    } else {
+        String::from("dry-run")
+    };
+    Ok(Decision { mode, writable, notes, subject, branch: copy_str(&req.branch) })
+}
+
+fn refuse(code: &'static str) -> String {
+    let mut out = String::from("REFUSE ");
+    out.push_str(code);
+    out
+}
+
+fn handle(input: &str) -> String {
+    match parse(input) {
+        Err(code) => refuse(code),
+        Ok(req) => match decide(&req) {
+            Err(code) => refuse(code),
+            Ok(d) => {
+                let mut out = String::from("OK ");
+                out.push_str(&d.mode);
+                out.push(' ');
+                out.push_str(&dec_usize(d.writable));
+                out.push(' ');
+                out.push_str(&dec_usize(d.notes));
+                out.push(' ');
+                out.push_str(&to_hex(&d.subject));
+                out.push(' ');
+                out.push_str(&to_hex(&d.branch));
+                out
+            }
+        },
+    }
+}
+
+fn main() -> io::Result<ExitCode> {
+    let mut buf: Vec<u8> = Vec::new();
+    io::stdin().take((MAX_INPUT + 1) as u64).read_to_end(&mut buf)?;
+    // Size first: the read window can cut a multi-byte character, and an oversized body must be
+    // `too_large` whatever its boundary bytes are (WIRE.md).
+    let line = if buf.len() > MAX_INPUT {
+        String::from("ERR too_large")
+    } else {
+        match String::from_utf8(buf) {
+            Ok(s) => handle(&s),
+            Err(_) => String::from("ERR bad_utf8"),
+        }
+    };
+    let mut out = io::stdout();
+    out.write_all(line.as_bytes())?;
+    out.write_all(b"\n")?;
+    Ok(ExitCode::SUCCESS)
+}

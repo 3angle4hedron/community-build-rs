@@ -442,6 +442,8 @@ fn cmd_build(
     json: bool,
 ) -> Result<i32, String> {
     let plan = Plan::load(plan_ref)?;
+    let gate_req = community_build::rattle_wire::request_from_plan(&plan, apply);
+    let decided = community_build::rattle_integration::decide(&gate_req);
     let dir = workdir.unwrap_or_else(|| default_workdir(&plan.repo));
     if !dir.join(".git").exists() {
         return Err(format!("{} is not a git checkout (use --workdir)", dir.display()));
@@ -453,9 +455,17 @@ fn cmd_build(
             dir.display()
         ));
     }
-    if apply && plan.writable_changes().is_empty() {
-        return Err("plan has no writable changes (notes only); nothing to commit".into());
-    }
+    let subject = match &decided {
+        community_build::rattle_integration::GateOutcome::Refused(code)
+            if code == "no_writable" =>
+        {
+            return Err("plan has no writable changes (notes only); nothing to commit".into());
+        }
+        community_build::rattle_integration::GateOutcome::Refused(code) => {
+            return Err(format!("plan gate refused the plan: {code}"));
+        }
+        community_build::rattle_integration::GateOutcome::Go(decision) => decision.subject.clone(),
+    };
     let mut report = json!({
         "plan": plan.id,
         "repo": plan.repo,
@@ -508,8 +518,6 @@ fn cmd_build(
         return Err("plan has no writable changes (notes only); nothing to commit".into());
     }
     gh::run("git", &add, Some(&dir))?;
-    let kind = plan.branch.split('/').next().unwrap_or("feat");
-    let subject = plan.subject(kind);
     let refs = if plan.issues.is_empty() {
         String::new()
     } else {

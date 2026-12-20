@@ -36,7 +36,9 @@ impl Change {
     }
 }
 
-fn change_is_writable(c: &Change) -> bool {
+/// True when a change writes or applies files (full content or unified diff); `note` and empty
+/// changes are not writable.
+pub fn change_is_writable(c: &Change) -> bool {
     if c.action == "note" {
         return false;
     }
@@ -137,7 +139,9 @@ fn looks_like_diff(text: &str) -> bool {
     t.starts_with("diff --git ") || t.starts_with("--- ") || t.contains("\n--- ")
 }
 
-fn normalize_action(action: &str, has_patch: bool, has_content: bool) -> String {
+/// Normalize an action alias (`modify` -> `update`, `diff` -> `patch`, ...) and default an empty
+/// action from whether the change carries a patch or content.
+pub fn normalize_action(action: &str, has_patch: bool, has_content: bool) -> String {
     let a = action.trim().to_ascii_lowercase();
     let base = match a.as_str() {
         "" => {
