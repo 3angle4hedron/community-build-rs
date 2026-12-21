@@ -62,7 +62,7 @@ community-build status --json
   bumps version + tag and waits for the release. Dry-run unless `--apply`.
 - **Bad brain diff or note-only plan → headless agent fallback.** If a patch fails
   `git apply --check`, the branch is reset and the edit is delegated to `lobotomy -z` with
-  `HERMES_PROFILE=default` (then claude/codex; `--delegate` overrides). This is how a real
+  `lobotomy -z` with `LOBOTOMY_PROFILE=default` (then claude/codex; `--delegate` overrides). This is how a real
   brain failure still ships a PR.
 - **Retry caps + budget + kill switch.** `COMMUNITY_BUILD_MAX_ATTEMPTS` (default 3) marks an
   issue `needs-human` after repeated failures; `COMMUNITY_BUILD_MAX_ISSUES` (default 5) caps a

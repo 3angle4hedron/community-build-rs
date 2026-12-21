@@ -125,8 +125,8 @@ the edit to a headless coding CLI in the checkout:
 
 - `claude -p <prompt> --permission-mode acceptEdits --allowedTools Edit,Write`
 - `codex exec --sandbox workspace-write --skip-git-repo-check <prompt>`
-- `lobotomy -z <prompt>` with `HERMES_PROFILE=default` — the Lobotomy Labs default-profile agent worker
-  (`COMMUNITY_BUILD_HERMES_PROFILE` overrides the profile)
+- `lobotomy -z <prompt>` with `LOBOTOMY_PROFILE=default` — the Lobotomy Labs default-profile agent worker
+  (`COMMUNITY_BUILD_LOBOTOMY_PROFILE` overrides the profile)
 
 `--delegate claude|codex|lobotomy|auto|local` (or `COMMUNITY_BUILD_DELEGATE`) selects the tool;
 `auto` picks the first available of claude, codex, lobotomy. `local` disables delegation and fails

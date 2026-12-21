@@ -489,8 +489,8 @@ fn delegate_agent(
         _ => Command::new("lobotomy")
             .args(["-z", &prompt])
             .env(
-                "HERMES_PROFILE",
-                std::env::var("COMMUNITY_BUILD_HERMES_PROFILE")
+                "LOBOTOMY_PROFILE",
+                std::env::var("COMMUNITY_BUILD_LOBOTOMY_PROFILE")
                     .unwrap_or_else(|_| "default".into()),
             )
             .current_dir(dir)
