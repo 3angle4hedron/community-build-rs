@@ -1,0 +1,32 @@
+{
+  "name": "community-build",
+  "label": "Community build",
+  "description": "Community release loop: scan GitHub issues, feature and build requests and local errfix reports, plan with the master brain, build a gated PR and release the next version",
+  "icon": "Rocket",
+  "version": "0.2.0",
+  "tab": {
+    "path": "/community-build"
+  },
+  "sidebar": {
+    "group": "tools",
+    "category": "release",
+    "icon": "rocket",
+    "label": "Community build",
+    "panel": "right",
+    "order": 85
+  },
+  "entry": "dist/index.js",
+  "api": "plugin_api.py",
+  "auto": {
+    "description": "Community release loop: scan issues and errfix reports, plan with the master brain, build a gated PR, release the next version, run the autonomous agent",
+    "intent": "scan community issues, plan a fix, build a release PR, release the next version, run the community-build agent",
+    "always": false,
+    "triggers": [
+      "community build",
+      "community release",
+      "scan issues",
+      "release next version",
+      "community agent"
+    ]
+  }
+}

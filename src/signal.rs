@@ -107,9 +107,15 @@ pub fn scan_errfix() -> Result<Vec<Signal>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::Mutex;
+
+    /// Serializes tests that touch the process-global ERRFIX_REPORTS env var;
+    /// cargo runs tests in parallel threads and they would otherwise clobber each other.
+    static ENV_LOCK: Mutex<()> = Mutex::new(());
 
     #[test]
     fn reads_errfix_reports_and_skips_resolved() {
+        let _env = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let dir = tempfile::tempdir().unwrap();
         let p = dir.path().join("reports.json");
         std::fs::write(
@@ -127,6 +133,7 @@ mod tests {
 
     #[test]
     fn missing_store_is_empty() {
+        let _env = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         std::env::set_var("ERRFIX_REPORTS", "/nonexistent/errfix/reports.json");
         let got = scan_errfix().unwrap();
         std::env::remove_var("ERRFIX_REPORTS");

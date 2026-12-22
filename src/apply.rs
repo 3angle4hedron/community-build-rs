@@ -131,7 +131,11 @@ mod tests {
         let plan = Plan::from_value(&v, "o/r", &[], "m").unwrap();
         let touched = apply_plan_changes(root, &plan).unwrap();
         assert_eq!(touched, vec!["b/new.txt".to_string(), "a.txt".to_string()]);
-        assert_eq!(fs::read_to_string(root.join("a.txt")).unwrap(), "patched\n");
+        // git apply checks out through core.autocrlf on Windows, so normalize CRLF before comparing.
+        assert_eq!(
+            fs::read_to_string(root.join("a.txt")).unwrap().replace("\r\n", "\n"),
+            "patched\n"
+        );
         assert_eq!(fs::read_to_string(root.join("b/new.txt")).unwrap(), "hello\n");
     }
 
